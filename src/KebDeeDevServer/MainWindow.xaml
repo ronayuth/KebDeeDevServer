@@ -1,0 +1,121 @@
+<Window x:Class="KebDeeDevServer.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KebDee DevServer" Width="1000" Height="820" MinWidth="760" MinHeight="560"
+        FontFamily="Segoe UI" Background="#F0F5F4" WindowStartupLocation="CenterScreen" Closing="OnClosing">
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Border Background="#143B3E" Padding="24,18">
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <TextBlock Text="LOCAL DEVELOPMENT" Foreground="#A9D6CF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+          <TextBlock Text="Portable  •  v0.2.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <Border Width="46" Height="46" Background="#D2F6EB" CornerRadius="12" Margin="0,0,13,0">
+            <TextBlock Text="KD" FontSize="17" FontWeight="Bold" Foreground="#087F73" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <StackPanel><TextBlock Text="KebDee DevServer" Foreground="White" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="Your local PHP workspace" Foreground="#C0DCD7" FontSize="12"/></StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+      <StackPanel Margin="24,20">
+        <DockPanel Margin="0,0,0,14">
+          <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" x:Name="GlobalActions">
+            <Button Style="{StaticResource Primary}" Click="StartAll">▶  Start all</Button>
+            <Button Click="StopAll">■  Stop all</Button>
+            <Button Click="RestartAll">Restart</Button>
+          </WrapPanel>
+          <StackPanel><TextBlock Text="Services" FontSize="23" FontWeight="SemiBold"/><TextBlock x:Name="Overview" Text="Checking components…" Style="{StaticResource SmallLabel}"/></StackPanel>
+        </DockPanel>
+        <Grid Margin="0,0,0,14">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Card}" Margin="0,0,7,0">
+            <StackPanel>
+              <TextBlock Text="WEB SERVER" Style="{StaticResource SmallLabel}"/>
+              <TextBlock Text="Apache" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
+              <TextBlock x:Name="ApacheStatus" Text="Checking…" FontWeight="SemiBold"/>
+              <TextBlock x:Name="ApachePort" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
+              <WrapPanel x:Name="ApacheActions"><Button Click="StartApache">Start</Button><Button Click="StopApache">Stop</Button></WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Style="{StaticResource Card}" Margin="7,0">
+            <StackPanel>
+              <TextBlock Text="DATABASE" Style="{StaticResource SmallLabel}"/>
+              <TextBlock Text="MySQL" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
+              <TextBlock x:Name="MysqlStatus" Text="Checking…" FontWeight="SemiBold"/>
+              <TextBlock x:Name="MysqlPort" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
+              <WrapPanel x:Name="MysqlActions"><Button Click="StartMysql">Start</Button><Button Click="StopMysql">Stop</Button></WrapPanel>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Style="{StaticResource Card}" Margin="7,0,0,0">
+            <StackPanel>
+              <TextBlock Text="RUNTIME" Style="{StaticResource SmallLabel}"/>
+              <TextBlock Text="PHP" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
+              <TextBlock x:Name="PhpStatus" Text="Checking…" FontWeight="SemiBold"/>
+              <TextBlock Text="Thread Safe • x64" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
+              <ComboBox x:Name="PhpVersions" Height="30" SelectionChanged="PhpChanged"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <DockPanel Margin="0,0,0,8">
+              <TextBlock Text="Component manager" FontSize="17" FontWeight="SemiBold"/>
+            </DockPanel>
+            <WrapPanel x:Name="DownloadActions">
+              <Button Click="DownloadCore" Style="{StaticResource Primary}">Download missing components</Button>
+              <Button Click="DownloadPhp84">Add PHP 8.4</Button>
+              <Button Click="OpenRuntimeCache">Download cache</Button>
+              <Button Click="OpenVcRuntime">VC++ runtime</Button>
+            </WrapPanel>
+            <DockPanel Margin="0,9,0,0">
+              <Button x:Name="CancelDownloadButton" DockPanel.Dock="Right" Click="CancelDownload" IsEnabled="False" Margin="8,0,0,0">Cancel</Button>
+              <StackPanel>
+                <TextBlock x:Name="DownloadMessage" Text="Install runtimes directly from official sources." Style="{StaticResource SmallLabel}"/>
+                <ProgressBar x:Name="DownloadProgressBar" Height="5" Margin="0,6,0,0" Value="0" Maximum="100" Foreground="#087F73"/>
+              </StackPanel>
+            </DockPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="Workspace" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>
+            <WrapPanel>
+              <Button Click="OpenLocalhost">Localhost</Button><Button Click="OpenPma">phpMyAdmin</Button><Button Click="OpenWww">WWW folder</Button><Button Click="OpenTerminal">Terminal</Button>
+              <Button Click="OpenConfig">Config</Button><Button Click="OpenLogs">Logs</Button><Button Click="CopyPassword">Copy DB password</Button>
+              <Button Click="BackupDatabase">Backup MySQL</Button><Button Click="OpenBackups">Backups</Button>
+            </WrapPanel>
+            <DockPanel Margin="0,16,0,8">
+              <Button DockPanel.Dock="Right" Click="RefreshProjects" Margin="0">Refresh</Button>
+              <Button DockPanel.Dock="Right" Click="NewProject">New project</Button>
+              <TextBlock Text="Projects" VerticalAlignment="Center" FontWeight="SemiBold"/>
+            </DockPanel>
+            <ListBox x:Name="Projects" Height="102" MouseDoubleClick="OpenProject" BorderBrush="#DCE6E4">
+              <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5,3"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,16,0"/><TextBlock Text="{Binding Url}" Foreground="#087F73"/></DockPanel></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <TextBlock Text="Double-click a project to open it." Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="Ports" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel x:Name="SettingsActions" VerticalAlignment="Center">
+              <TextBlock Text="HTTP" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="HttpInput" Width="80" Padding="6" Margin="0,0,18,0"/>
+              <TextBlock Text="MySQL" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="DbInput" Width="80" Padding="6" Margin="0,0,14,0"/>
+              <Button Click="SavePorts">Save ports</Button>
+            </WrapPanel>
+            <TextBlock Text="Bind address: 127.0.0.1 • Stop services before changing settings." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+          </StackPanel>
+        </Border>
+        <Border Background="#172D32" CornerRadius="12" Padding="15">
+          <StackPanel><TextBlock Text="Activity log" Foreground="#C7E5DF" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <TextBox x:Name="LogBox" Height="124" AcceptsReturn="True" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Background="#172D32" Foreground="#D9EDE8" BorderThickness="0" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+    <Border Grid.Row="2" Background="White" BorderBrush="#DCE6E4" BorderThickness="0,1,0,0" Padding="24,9">
+      <DockPanel><TextBlock DockPanel.Dock="Right" Text="Free and open source • MIT (launcher)" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="RootLabel" Style="{StaticResource SmallLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/></DockPanel>
+    </Border>
+  </Grid>
+</Window>

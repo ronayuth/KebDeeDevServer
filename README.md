@@ -1,2 +1,155 @@
-# KebDeeDevServer
-Free and open-source portable PHP development environment for Windows
+# KebDee DevServer
+**Free local web development for Windows** · 0.2.0 preview
+
+โปรแกรมต้นแบบสำหรับควบคุม Web Server บน Windows 11 x64 พัฒนาเองด้วย C# / .NET 10 / WPF
+ตั้งเป้าแจกฟรีและเปิด Source Code (MIT สำหรับ launcher เท่านั้น)
+
+## สถานะรุ่นนี้
+รุ่น 0.1.0 ผ่านการ Build และผู้ใช้ยืนยันสถานะ Apache / MySQL Running บน Windows 11 แล้ว รุ่น 0.2.0 นี้เพิ่ม Component Manager และ SQL Backup ยังต้องทดสอบ Build และการทำงานใหม่บน Windows ก่อนเผยแพร่ binary
+
+Source นี้ไม่มี Apache, PHP, MySQL หรือ phpMyAdmin บรรจุอยู่
+มีสคริปต์สำหรับ Build และนำเข้า ZIP ของผู้ผลิตโดยไม่แก้ไขชุด XAMPP/Laragon เดิม
+แพ็กเกจที่สร้างได้เป็น Portable Lite; ไม่ต้องติดตั้ง Windows Service
+ไม่ใช่ระบบ Production; ใช้เฉพาะเครื่องพัฒนาและโปรเจกต์ที่เชื่อถือได้
+
+## 1. เตรียม Windows
+- Windows 11 x64
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) รุ่น x64 (สำหรับผู้ Build)
+- [Microsoft Visual C++ Redistributable x64](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) ที่ตรงกับ Apache/PHP/MySQL ที่เลือก
+- แตก ZIP Source Code ลงโฟลเดอร์ที่เขียนไฟล์ได้ เช่นโฟลเดอร์ส่วนตัว ไม่ใช้ Program Files หรือโฟลเดอร์แชร์
+- เปิด PowerShell ในโฟลเดอร์ KebDeeDevServer
+
+## 2. Build ตัวโปรแกรม
+```powershell
+dotnet --version
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Portable.ps1
+```
+ตัวสคริปต์ใช้ .NET SDK ทำ self-contained publish สำหรับ win-x64 (ครั้งแรกอาจต้องใช้อินเทอร์เน็ตดาวน์โหลด runtime pack)
+ไฟล์เป้าหมาย: `dist\KebDeeDevServer\KebDeeDevServer.exe`
+หรือเปิด `src\KebDeeDevServer\KebDeeDevServer.csproj` ด้วย Visual Studio รุ่นที่รองรับ .NET 10 แล้ว Build
+
+## 3. ติดตั้งส่วนประกอบอัตโนมัติ (รุ่น 0.2.0)
+เปิดโปรแกรม จากนั้นกด **Download missing components** เพื่อดาวน์โหลด ZIP จากผู้จัดทำ ตรวจ checksum แล้วติดตั้งลงโฟลเดอร์ที่ถูกต้องโดยอัตโนมัติ ปิดบริการทั้งสองก่อนติดตั้งส่วนประกอบ และใช้ปุ่ม Cancel หากต้องการหยุดดาวน์โหลด
+- Apache 2.4.72
+- PHP 8.3.38 TS x64
+- MySQL 8.4.13.1 LTS
+- phpMyAdmin 5.2.3
+- ปุ่ม **Add PHP 8.4** ดาวน์โหลด PHP 8.4.29 TS x64 แยกไว้ให้เลือกจาก dropdown หลังติดตั้ง
+
+ไฟล์ใน runtime-cache จะตรวจ checksum ก่อนใช้และไม่เขียนทับ runtime เดิม ตัวติดตั้ง GUI ใช้ SHA256 สำหรับ Apache/PHP/phpMyAdmin ส่วน MySQL ใช้ MD5 ตามที่ผู้ผลิตประกาศ (ตรวจป้องกันความผิดพลาดของการโอนข้อมูล ไม่ใช่การยืนยันลายเซ็น PGP) ต้องยืนยันก่อนดาวน์โหลด MySQL และควรตรวจลายเซ็นผู้ผลิตเพิ่มเติมก่อนการใช้งานที่มีความเสี่ยงสูง คลังรุ่นนี้ผูกรุ่นไว้ ณ 22 ธ.ค. 2026; หาก URL หมดอายุ ต้องอัปเดต manifest จากผู้ผลิต ไม่ปิดการตรวจ hash
+
+### วิธีอัปเกรดจาก v0.1.0 โดยไม่แตะข้อมูล
+1. ใช้ Stop All และปิดโปรแกรมเดิม
+2. สำรองข้อมูล project และ MySQL ก่อนเสมอ
+3. Build v0.2.0 ลงโฟลเดอร์ใหม่ (ไม่ใช้โฟลเดอร์ runtime เดิม)
+4. รันสคริปต์จาก Source รุ่นใหม่ โดยระบุโฟลเดอร์ Build และโฟลเดอร์โปรแกรมเดิมจริง
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Upgrade-Portable.ps1 -BuiltRoot ".\dist\KebDeeDevServer" -InstalledRoot "C:\Users\YourName\KebDeeDevServer"
+```
+สคริปต์จะสำรอง EXE เดิมและเปลี่ยนเฉพาะ launcher EXE ไม่เขียนทับ bin, data, etc หรือ www
+
+### ติดตั้ง ZIP ด้วยตนเอง (ทางเลือก)
+ดาวน์โหลด Windows ZIP โดยตรงจากผู้ผลิต/ผู้จัดทำ binaries ที่เชื่อถือได้ ตรวจรุ่น x64, compiler/runtime ที่เข้ากันได้ และตรวจสอบ checksum/signature ก่อนนำเข้า
+
+| ส่วนประกอบ | รูปแบบที่ต้องดาวน์โหลด | แหล่งดาวน์โหลด |
+|---|---|---|
+| Apache | Apache 2.4 Windows x64 ZIP | [Apache Lounge](https://www.apachelounge.com/download/) · [Apache HTTP Server project](https://httpd.apache.org/download.cgi) |
+| PHP | PHP 8.3 รุ่นแก้ไขล่าสุดที่ยังรองรับหรือ PHP 8.4, Thread Safe (TS), x64 ZIP | [PHP Windows downloads](https://windows.php.net/download/) |
+| MySQL | MySQL Community Server 8.4 LTS, Windows x64 ZIP Archive (ไม่ใช่ MSI และไม่ใช่ debug test) | [MySQL downloads](https://dev.mysql.com/downloads/mysql/) |
+| phpMyAdmin | ZIP release แบบ all languages ที่รองรับ PHP/MySQL ที่เลือก | [phpMyAdmin downloads](https://www.phpmyadmin.net/downloads/) |
+
+ใช้ PHP แบบ Thread Safe เพราะรุ่นนี้ใช้ apache2handler (mod_php) ไม่ใช่ FastCGI
+เลือก Apache และ PHP ที่รองรับกันตามคำแนะนำของผู้จัดทำ Windows binaries
+
+ตัวอย่าง (เปลี่ยนชื่อไฟล์ให้ตรงกับสิ่งที่ดาวน์โหลดจริง):
+```powershell
+.\scripts\Prepare-Runtimes.ps1 `
+  -Root ".\dist\KebDeeDevServer" `
+  -ApacheZip "C:\Downloads\apache.zip" `
+  -PhpZip "C:\Downloads\php.zip" `
+  -MysqlZip "C:\Downloads\mysql.zip" `
+  -PhpMyAdminZip "C:\Downloads\phpmyadmin.zip" `
+  -PhpFolder "php-8.3"
+```
+หาก Execution Policy บล็อก ให้เปิดสคริปต์ตรวจสอบแล้วใช้ `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Prepare-Runtimes.ps1 ...` แทน (มีผลเฉพาะ process นั้น)
+สคริปต์แสดง SHA256 และขอให้ยืนยันว่าตรวจเทียบกับผู้ผลิตแล้ว หากมี trusted SHA256 สามารถส่งด้วย -ApacheSha256, -PhpSha256, -MysqlSha256, -PhpMyAdminSha256
+สคริปต์ไม่ดาวน์โหลด/รัน installer จากอินเทอร์เน็ตเอง ไม่เขียนทับ runtime ที่มีอยู่ และตรวจรูปแบบ AMD64 PE ของ executable
+หากต้องการ PHP เพิ่ม ให้รันด้วย -PhpZip และ -PhpFolder ที่ต่างจากเดิม
+
+## 4. ใช้งาน
+1. เปิด KebDeeDevServer.exe (ไม่ต้อง Run as Administrator)
+2. กด Start all รอให้ MySQL และ Apache ขึ้น Running
+3. กด Localhost หรือเปิด http://127.0.0.1:8080/
+4. กด New project หรือวางโปรเจกต์ PHP ใน www เช่น www/kebdeeapp แล้วเปิด http://127.0.0.1:8080/kebdeeapp/
+5. เข้า phpMyAdmin ที่ http://127.0.0.1:8080/phpmyadmin/ หากติดตั้งไว้
+   - Username: root
+   - Password: กด Copy DB password หลัง MySQL Running
+6. จาก PHP PDO ของคุณ ใช้ host 127.0.0.1; port 3307; dbname ตามที่สร้าง; charset utf8mb4
+   แนะนำสร้าง MySQL user แยกสำหรับแต่ละโปรเจกต์ แทนใช้ root
+7. กด Stop all ก่อนปิด/ย้ายโปรแกรมหรือสำรองข้อมูล MySQL
+
+### โครงสร้างหลัง Build และติดตั้ง ZIP
+```
+KebDeeDevServer/
+  KebDeeDevServer.exe
+  bin/apache/bin/httpd.exe
+  bin/mysql/bin/mysqld.exe
+  bin/php/php-8.3/php.exe
+  tools/phpmyadmin/index.php
+  www/
+  etc/
+    settings.json
+    httpd.conf              (generated)
+    apache-extra.conf       (editable)
+    my.ini                  (generated)
+    mysql-client.cnf        (PRIVATE: root password)
+    phpmyadmin-secret.txt   (PRIVATE)
+  data/mysql/               (PRIVATE)
+  logs/
+  tmp/
+  scripts/
+```
+
+## ฟีเจอร์ในต้นแบบ
+- Component Manager: ดาวน์โหลดพร้อม progress/cancel, เลือก PHP 8.4 เพิ่ม, ตรวจ checksum และไม่ทับ runtime ที่มีอยู่
+- SQL Backup: mysqldump ทุกฐานข้อมูลไปที่ backup แบบ local; ไม่ใช่ระบบ restore อัตโนมัติ และ non-transactional tables ต้องหยุดการเขียนเพื่อให้ snapshot สอดคล้องกัน
+- Start/Stop/Restart All; Start/Stop Apache และ MySQL แยกกัน
+- ตรวจ port ก่อนเปิด, ทดสอบ Apache config, ตรวจ TCP และ MySQL authentication
+- ค่าเริ่มต้น HTTP 8080, MySQL 3307 เปลี่ยนในหน้าจอเมื่อหยุดบริการทั้งสอง
+- PHP selector (เฉพาะ PHP 8 TS x64 ที่จัดเตรียม และเปลี่ยนเมื่อ Apache หยุด)
+- สร้าง php.ini เบื้องต้นพร้อม mysqli/pdo_mysql และ extensions ที่พบใน ZIP
+- สร้าง MySQL data directory ใหม่อย่างระมัดระวังและตั้ง root password แบบสุ่ม
+- ปิด MySQL ด้วย mysqladmin shutdown; ไม่ force-kill ฐานข้อมูลเมื่อคำสั่งล้มเหลว
+- Apache หยุดด้วยการ terminate process tree ของ launcher; คำขอ HTTP ที่กำลังทำงานอาจถูกตัด
+- Project folders, Localhost, phpMyAdmin, Terminal ที่มี PHP/MySQL ใน PATH, Config, Logs
+- localhost-only binding; port อื่นตั้งได้ในหน้าจอ
+- บันทึกค่าลง etc/settings.json
+
+## ข้อควรทราบ
+- ใช้ account Windows ส่วนตัวในเครื่องที่เชื่อถือได้เท่านั้น รหัสผ่าน MySQL อยู่ในไฟล์ etc/mysql-client.cnf แบบ plaintext เพื่อให้ launcher สั่งปิดได้ และจะถูกคัดลอกไปคลิปบอร์ดเมื่อกดปุ่ม
+- อย่าเผยแพร่/แชร์โฟลเดอร์ etc, data, logs, tmp, backup, www ของเครื่องที่ใช้งานจริง; ห้ามใส่ข้อมูลสำคัญในเครื่องเพื่อทดลอง
+- ค่า local binding เป็นค่าเริ่มต้น ไม่ใช่การรับประกันความปลอดภัยจากโค้ด PHP, .htaccess, local malware หรือโปรเจกต์ที่ไม่เชื่อถือ ไม่เปิด port firewall/port forwarding สำหรับโปรแกรมนี้
+- ห้ามคัดลอก data directory ของ XAMPP/MariaDB มาใส่ MySQL 8.4 โดยตรง ให้ export/import SQL ด้วยเครื่องมือที่เหมาะสมก่อน
+- ไฟล์ httpd.conf/my.ini และ config.inc.php ที่ launcher จัดการจะถูกสร้างใหม่เมื่อเริ่มบริการ ใช้ apache-extra.conf เพื่อปรับ Apache เพิ่มเติม
+- การย้ายโฟลเดอร์หลัง Stop All ต้องตรวจ php.ini และ custom paths; ห้ามย้ายข้าม MySQL version โดยไม่ทดสอบ
+- หากเปิด/ปิดผิดปกติ ดู [RECOVERY.md](RECOVERY.md); โปรแกรมไม่ปิด process จาก XAMPP/Laragon โดยอัตโนมัติ
+
+## ทดสอบก่อนเผยแพร่
+ดู tests/WINDOWS-SMOKE.md และ tests/Smoke-Test.ps1 ใน Source Code
+รุ่น 0.1.0 เคยทำงานจริงบน Windows; รุ่น 0.2.0 ต้อง Build และทดสอบฟีเจอร์ที่เพิ่มขึ้นก่อนประกาศ stable release
+มี GitHub Actions workflow สำหรับ build บน Windows; ดูสถานะจริงใน Actions ของ repository ก่อนเผยแพร่
+
+## สร้าง ZIP Lite ฟรีเพื่อทดลองแจก
+เมื่อ Build และทดสอบแล้ว:
+```powershell
+.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.2.0.zip"
+```
+ใช้รายการไฟล์ที่กำหนดไว้เท่านั้น ไม่บรรจุ runtime ZIP, config, database, password, project files หรือ logs
+ตรวจสอบรายการ third-party notices ของ .NET runtime ที่ Build มา และเงื่อนไขทั้งหมดใน THIRD-PARTY.md ก่อนแจกจริง
+จากนั้นจึงเผยแพร่ Source และ Lite ZIP ผ่าน GitHub Releases พร้อม SHA256 และคำเตือน preview/unsigned
+
+## Roadmap (หลัง v0.2.0)
+- Auto Virtual Host .test และการจัดการ hosts อย่างมี consent
+- HTTPS/mkcert, MariaDB, Nginx, FastCGI/PHP แยกต่อโปรเจกต์
+- System Tray, UI ไทย/อังกฤษ, backup/restore, version manager และ installer
+- Code signing, release automation, security and compatibility testing
