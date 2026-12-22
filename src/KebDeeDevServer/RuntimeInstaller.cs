@@ -31,7 +31,7 @@ internal sealed class RuntimeInstaller
         "php.exe",false,["php.exe","php8apache2_4.dll","php8ts.dll","ext/php_mysqli.dll","ext/php_pdo_mysql.dll"]);
     internal static readonly RuntimePackage MySql = new("MySQL 8.4.13.1 LTS","bin/mysql",
         "mysql-8.4.13.1-winx64.zip",
-        "https://dev.mysql.com/get/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.zip",
+        "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-winx64.zip",
         "MD5","d05e97a33b1bb0f49d88f09447bc3f9c","mysqld.exe",true,
         ["bin/mysqld.exe","bin/mysql.exe","bin/mysqladmin.exe","bin/mysqldump.exe"]);
     internal static readonly RuntimePackage PhpMyAdmin = new("phpMyAdmin 5.2.3","tools/phpmyadmin",
