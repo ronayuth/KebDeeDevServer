@@ -26,11 +26,11 @@ jobs:
 
       - name: Create Portable ZIP
         shell: pwsh
-        run: ./scripts/New-ReleaseZip.ps1 -Root ./dist/KebDeeDevServer -Output ./dist/KebDeeDevServer-Portable-Lite-0.3.0.zip
+        run: ./scripts/New-ReleaseZip.ps1 -Root ./dist/KebDeeDevServer -Output ./dist/KebDeeDevServer-Portable-Lite-0.4.0.zip
 
       - name: Upload Portable ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: KebDeeDevServer-v0.3.0
-          path: dist/KebDeeDevServer-Portable-Lite-0.3.0.zip
+          name: KebDeeDevServer-v0.4.0
+          path: dist/KebDeeDevServer-Portable-Lite-0.4.0.zip
           if-no-files-found: error
