@@ -38,3 +38,13 @@ Only publish a stable binary after these checks pass. If any fails, log the exac
 - Verify incomplete existing component is never overwritten. Corrupt a copy of a cached ZIP (not the original runtime); installer must refuse it.
 - Backup MySQL from UI; confirm a nonempty SQL dump in private backup folder and verify restore in a disposable separate database environment.
 - Stop and close v0.1.0, then run Upgrade-Portable against an isolated test copy; verify EXE backup, unchanged data/etc/www and persisted sample row.
+
+## v0.3.0 additional checks
+- Upgrade a test copy of v0.2.1; verify SQL backup and Auto Start settings still work, and new settings default off.
+- Stop Apache, create `www/kd-example/index.php`, enable Local domains, sync hosts with UAC, start Apache. Visit localhost and `http://kd-example.test:8080/` using the configured port; confirm PHP runs in the intended directory.
+- Add another project, stop Apache and resync before restarting. Exercise deletion and removal from the managed hosts block. Reject invalid folder labels.
+- Verify unknown Host header returns 403; only loopback port is listening. Check with `curl.exe -H "Host: outside.invalid" http://127.0.0.1:8080/`. Verify existing phpMyAdmin and database login.
+- On a disposable test PC, create a conflicting non-loopback hosts entry; sync must refuse and not change the file. Cancel UAC and verify settings unchanged. Verify backup and unrelated hosts entries.
+- Disable Local domains, sync, restart Apache; managed block disappears, localhost works.
+- Toggle dark mode; check dashboard, inputs, status colors, project selection and reopen. Native controls may retain Windows theme.
+- Enable tray, minimize; confirm services remain running. Restore via icon, exercise tray Start/Stop, then Exit; confirm graceful shutdown. Disable tray, minimize normally. Restart and verify preferences.

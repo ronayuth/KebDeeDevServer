@@ -15,6 +15,9 @@ public sealed class DevSettings
     public int DbPort { get; set; } = 3307;
     public string PhpVersion { get; set; } = "";
     public bool AutoStartServices { get; set; } = false;
+    public bool EnableVirtualHosts { get; set; } = false;
+    public bool DarkMode { get; set; } = false;
+    public bool MinimizeToTray { get; set; } = false;
 }
 
 public sealed class DevStack
@@ -166,6 +169,35 @@ public sealed class DevStack
         return p;
     }
 
+    public LocalProjectDomain[] ProjectDomains() => DomainHosts.Projects(Www);
+    public string DomainUrl(string host) => $"http://{host}{(Settings.HttpPort == 80 ? "" : ":" + Settings.HttpPort)}/";
+    private HashSet<string> configuredDomains = new(StringComparer.OrdinalIgnoreCase);
+    public bool HasConfiguredDomain(string host) => ApacheRunning && configuredDomains.Contains(host);
+    private void WriteVirtualHosts(StringBuilder conf)
+    {
+        configuredDomains.Clear();
+        if (!Settings.EnableVirtualHosts) return;
+        var domains = ProjectDomains();
+        if (domains.Length > 200) throw new InvalidOperationException("At most 200 .test domains are supported.");
+        // First vhost is the default; unknown Host values remain denied.
+        conf.AppendLine($"<VirtualHost 127.0.0.1:{Settings.HttpPort}>");
+        conf.AppendLine("ServerName 127.0.0.1");
+        conf.AppendLine("ServerAlias localhost");
+        conf.AppendLine($"DocumentRoot {Quote(Www)}");
+        conf.AppendLine("RewriteEngine On\nRewriteCond %{HTTP_HOST} !^(127\\.0\\.0\\.1|localhost)(:[0-9]+)?$ [NC]\nRewriteRule ^ - [F]");
+        conf.AppendLine("</VirtualHost>");
+        foreach (var domain in domains)
+        {
+            conf.AppendLine($"<VirtualHost 127.0.0.1:{Settings.HttpPort}>");
+            conf.AppendLine($"ServerName {domain.Host}");
+            conf.AppendLine($"DocumentRoot {Quote(domain.Directory)}");
+            conf.AppendLine("RewriteEngine On");
+            conf.AppendLine($"RewriteCond %{{HTTP_HOST}} !^{Regex.Escape(domain.Host)}(:[0-9]+)?$ [NC]");
+            conf.AppendLine("RewriteRule ^ - [F]");
+            conf.AppendLine("</VirtualHost>");
+            configuredDomains.Add(domain.Host);
+        }
+    }
     private void GenerateApache()
     {
         string phpIni = Path.Combine(Php,"php.ini");
@@ -217,7 +249,8 @@ public sealed class DevStack
         conf.AppendLine($"<Directory {Quote(Www)}>\nOptions FollowSymLinks\nAllowOverride All\nRequire local\n</Directory>");
         conf.AppendLine("DirectoryIndex index.php index.html");
         conf.AppendLine("ServerTokens Prod\nServerSignature Off\nTraceEnable Off");
-        conf.AppendLine("RewriteEngine On\nRewriteCond %{HTTP_HOST} !^(127\\.0\\.0\\.1|localhost)(:[0-9]+)?$ [NC]\nRewriteRule ^ - [F]");
+        if (!Settings.EnableVirtualHosts)
+            conf.AppendLine("RewriteEngine On\nRewriteCond %{HTTP_HOST} !^(127\\.0\\.0\\.1|localhost)(:[0-9]+)?$ [NC]\nRewriteRule ^ - [F]");
         conf.AppendLine("<FilesMatch \"(?i)^(\\.ht|\\.env|\\.git)\">\nRequire all denied\n</FilesMatch>");
         conf.AppendLine($"TypesConfig {Quote(Path.Combine(Apache,"conf","mime.types"))}");
         conf.AppendLine($"PidFile {Quote(At("tmp","httpd.pid"))}");
@@ -229,6 +262,7 @@ public sealed class DevStack
             GeneratePma();
             conf.AppendLine($"Alias /phpmyadmin {Quote(Pma)}\n<Directory {Quote(Pma)}>\nOptions FollowSymLinks\nAllowOverride None\nRequire local\n</Directory>");
         }
+        WriteVirtualHosts(conf);
         conf.AppendLine($"IncludeOptional {Quote(At("etc","apache-extra.conf"))}");
         Write(ApacheConfig,conf.ToString());
     }

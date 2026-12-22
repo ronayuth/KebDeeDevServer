@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Forms = System.Windows.Forms;
 using Microsoft.Win32;
 using System.Security.Cryptography;
 using System.Text;
@@ -21,7 +22,9 @@ public partial class MainWindow : Window
     private bool initialStartupHandled;
     private CancellationTokenSource? downloadCancellation;
     private string LocalUrl => $"http://127.0.0.1:{stack.Settings.HttpPort}/";
-    private record Project(string Name, string Url);
+    private record Project(string Name, string Url, string? DomainHost, string? DomainUrl);
+    private Forms.NotifyIcon? trayIcon;
+    private Forms.ToolStripMenuItem? trayStart, trayStop;
 
     public MainWindow()
     {
@@ -34,6 +37,13 @@ public partial class MainWindow : Window
         RefreshProjectList();
         ready = true;
         LoadStartupSettings();
+        VirtualHostsCheck.IsChecked = stack.Settings.EnableVirtualHosts;
+        DarkModeCheck.IsChecked = stack.Settings.DarkMode;
+        MinimizeToTrayCheck.IsChecked = stack.Settings.MinimizeToTray;
+        ApplyTheme();
+        ApplyTrayPreference();
+        StateChanged += (_,_) => { if (WindowState == WindowState.Minimized && trayIcon is not null) Hide(); };
+        Closed += (_,_) => DisposeTray();
         ContentRendered += OnInitialContentRendered;
         UpdateStatus();
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -54,7 +64,7 @@ public partial class MainWindow : Window
         SetStatus(ApacheStatus, stack.ApacheRunning, stack.ApacheOwned, stack.ApacheInstalled);
         SetStatus(MysqlStatus, stack.MysqlRunning, stack.MysqlOwned, stack.MysqlInstalled);
         PhpStatus.Text = stack.PhpInstalled ? "● Ready" : "● Not installed";
-        PhpStatus.Foreground = BrushFor(stack.PhpInstalled ? "#087F73" : "#9A6116");
+        PhpStatus.SetResourceReference(TextBlock.ForegroundProperty, stack.PhpInstalled ? "StatusOk" : "StatusWarn");
         ApachePort.Text = $"127.0.0.1 : {stack.Settings.HttpPort}";
         MysqlPort.Text = $"127.0.0.1 : {stack.Settings.DbPort}";
         Overview.Text = $"{(stack.ApacheRunning ? 1 : 0) + (stack.MysqlRunning ? 1 : 0)} of 2 services running • " +
@@ -65,12 +75,16 @@ public partial class MainWindow : Window
         DownloadActions.IsEnabled = !busy && !stack.ApacheOwned && !stack.MysqlOwned;
         CancelDownloadButton.IsEnabled = downloadCancellation is not null;
         StartupActions.IsEnabled = !busy;
+        DomainActions.IsEnabled = !busy && !stack.ApacheOwned;
+        AppearanceActions.IsEnabled = !busy;
+        if (trayStart is not null) trayStart.Enabled = !busy;
+        if (trayStop is not null) trayStop.Enabled = !busy;
     }
     private static Brush BrushFor(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     private static void SetStatus(TextBlock block, bool running, bool owned, bool installed)
     {
         block.Text = running ? "● Running" : owned ? "● Check logs" : installed ? "● Stopped" : "● Not installed";
-        block.Foreground = BrushFor(running ? "#087F73" : owned || !installed ? "#9A6116" : "#64797D");
+        block.SetResourceReference(TextBlock.ForegroundProperty, running ? "StatusOk" : owned || !installed ? "StatusWarn" : "StatusIdle");
     }
     private async Task Perform(Func<Task> action)
     {
@@ -292,11 +306,116 @@ public partial class MainWindow : Window
     }
     private void RefreshProjectList()
     {
+        var domains = stack.Settings.EnableVirtualHosts
+            ? stack.ProjectDomains().ToDictionary(x => x.Name, x => x.Host, StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         Projects.ItemsSource = Directory.EnumerateDirectories(stack.Www)
             .Select(Path.GetFileName).OfType<string>()
             .Where(x => !x.Equals("phpmyadmin",StringComparison.OrdinalIgnoreCase) && !x.StartsWith('.'))
             .OrderBy(x => x)
-            .Select(x => new Project(x,LocalUrl + Uri.EscapeDataString(x) + "/")).ToArray();
+            .Select(x => {
+                domains.TryGetValue(x, out string? host);
+                return new Project(x, LocalUrl + Uri.EscapeDataString(x) + "/", host,
+                    host is null ? null : stack.DomainUrl(host));
+            }).ToArray();
+    }
+    private void OpenProjectDomain(object sender,RoutedEventArgs e) => Guard(() =>
+    {
+        if (Projects.SelectedItem is not Project project || project.DomainHost is null)
+            throw new InvalidOperationException("Select a project with an enabled .test domain. Use letters, numbers and hyphens.");
+        if (!stack.HasConfiguredDomain(project.DomainHost) || !DomainHosts.IsLoopbackMapped(project.DomainHost))
+            throw new InvalidOperationException("Stop Apache, save and sync local domains, then start Apache.");
+        OpenUrl(project.DomainUrl!);
+    });
+    private async void SyncDomains(object sender,RoutedEventArgs e)
+    {
+        bool desired = VirtualHostsCheck.IsChecked == true;
+        await Perform(async () =>
+        {
+            try
+            {
+                if (stack.ApacheOwned) throw new InvalidOperationException("Stop Apache first.");
+                var names = desired ? stack.ProjectDomains().Select(x=>x.Host).ToArray() : Array.Empty<string>();
+                if (names.Length > 200) throw new InvalidOperationException("At most 200 local .test domains are supported.");
+                if (MessageBox.Show($"Update the Windows hosts file for {names.Length} local .test domains? Only KebDee's managed block will be changed. Windows will request administrator approval.",
+                        "Sync local domains",MessageBoxButton.YesNo,MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                var psi = new ProcessStartInfo(stack.At("KebDeeDevServer.exe"))
+                {
+                    UseShellExecute = true, Verb = "runas", WorkingDirectory = stack.Root
+                };
+                psi.ArgumentList.Add("--sync-hosts");
+                psi.ArgumentList.Add(DomainHosts.Id(stack.Root));
+                foreach (string name in names) psi.ArgumentList.Add(name);
+                using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start the hosts helper.");
+                await process.WaitForExitAsync();
+                if (process.ExitCode != 0) throw new InvalidOperationException("Hosts sync was not completed.");
+                bool old = stack.Settings.EnableVirtualHosts;
+                stack.Settings.EnableVirtualHosts = desired;
+                try { stack.SaveSettings(); }
+                catch { stack.Settings.EnableVirtualHosts = old; throw new IOException("Hosts were updated but settings could not be saved. Repeat the sync after fixing the settings file."); }
+                RefreshProjectList();
+                Log("Local domains synchronized. Start Apache to apply.");
+            }
+            finally { VirtualHostsCheck.IsChecked = stack.Settings.EnableVirtualHosts; }
+        });
+    }
+    private void ApplyTheme()
+    {
+        string[] keys = ["Page","Surface","Outline","Input","Ink","Muted","Link","StatusOk","StatusWarn","StatusIdle"];
+        string[] light = ["#F0F5F4","#FFFFFF","#DCE6E4","#FFFFFF","#132C32","#597076","#087F73","#087F73","#9A6116","#64797D"];
+        string[] dark = ["#111C21","#1A292E","#354B4E","#14272B","#E4F2EF","#9EB6B3","#6CDAC7","#79D9AA","#F2C177","#9EB6B3"];
+        string[] colors = stack.Settings.DarkMode ? dark : light;
+        for (int i=0;i<keys.Length;i++) Application.Current.Resources[keys[i]]=BrushFor(colors[i]);
+    }
+    private async void SaveAppearance(object sender,RoutedEventArgs e) => await Perform(() =>
+    {
+        bool oldDark = stack.Settings.DarkMode, oldTray = stack.Settings.MinimizeToTray;
+        try
+        {
+            stack.Settings.DarkMode = DarkModeCheck.IsChecked == true;
+            stack.Settings.MinimizeToTray = MinimizeToTrayCheck.IsChecked == true;
+            try { stack.SaveSettings(); }
+            catch { stack.Settings.DarkMode = oldDark; stack.Settings.MinimizeToTray = oldTray; throw; }
+            ApplyTheme();
+            ApplyTrayPreference();
+            Log("Appearance preferences saved.");
+        }
+        finally
+        {
+            DarkModeCheck.IsChecked = stack.Settings.DarkMode;
+            MinimizeToTrayCheck.IsChecked = stack.Settings.MinimizeToTray;
+        }
+        return Task.CompletedTask;
+    });
+    private void ApplyTrayPreference()
+    {
+        if (!stack.Settings.MinimizeToTray) { DisposeTray(); return; }
+        if (trayIcon is not null) return;
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add("Open dashboard",null,(_,_) => Dispatcher.InvokeAsync(ShowFromTray));
+        trayStart = new Forms.ToolStripMenuItem("Start all");
+        trayStop = new Forms.ToolStripMenuItem("Stop all");
+        trayStart.Click += (_,_) => Dispatcher.InvokeAsync(async () => { ShowFromTray(); await Perform(StartBoth); });
+        trayStop.Click += (_,_) => Dispatcher.InvokeAsync(async () => { ShowFromTray(); await Perform(StopBoth); });
+        menu.Items.Add(trayStart); menu.Items.Add(trayStop);
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Exit",null,(_,_) => Dispatcher.InvokeAsync(() => { ShowFromTray(); Close(); }));
+        trayIcon = new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Text = "KebDee DevServer", ContextMenuStrip = menu, Visible = true };
+        trayIcon.DoubleClick += (_,_) => Dispatcher.InvokeAsync(ShowFromTray);
+    }
+    private void ShowFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        Activate();
+    }
+    private void DisposeTray()
+    {
+        if (trayIcon is null) return;
+        trayIcon.Visible = false;
+        trayIcon.ContextMenuStrip?.Dispose();
+        trayIcon.Dispose();
+        trayIcon = null; trayStart = null; trayStop = null;
     }
     private void RefreshProjects(object sender,RoutedEventArgs e) => Guard(() =>
     {
@@ -314,7 +433,7 @@ public partial class MainWindow : Window
         panel.Children.Add(new TextBlock { Text = "Project folder name (letters, numbers, hyphens)" });
         panel.Children.Add(field); panel.Children.Add(create);
         var dialog = new Window { Title = "New project", Owner = this, Width = 420, SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Content = panel };
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = (Brush)Application.Current.Resources["Page"], Content = panel };
         create.Click += (_,_) =>
         {
             string name = field.Text.Trim();

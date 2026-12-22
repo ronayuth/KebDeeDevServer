@@ -1,13 +1,13 @@
 <Window x:Class="KebDeeDevServer.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="KebDee DevServer" Width="1000" Height="820" MinWidth="760" MinHeight="560"
-        FontFamily="Segoe UI" Background="#F0F5F4" WindowStartupLocation="CenterScreen" Closing="OnClosing">
+        FontFamily="Segoe UI" Background="{DynamicResource Page}" WindowStartupLocation="CenterScreen" Closing="OnClosing">
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <Border Background="#143B3E" Padding="24,18">
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
           <TextBlock Text="LOCAL DEVELOPMENT" Foreground="#A9D6CF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-          <TextBlock Text="Portable  •  v0.2.1 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
+          <TextBlock Text="Portable  •  v0.3.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <Border Width="46" Height="46" Background="#D2F6EB" CornerRadius="12" Margin="0,0,13,0">
@@ -87,13 +87,14 @@
             </WrapPanel>
             <DockPanel Margin="0,16,0,8">
               <Button DockPanel.Dock="Right" Click="RefreshProjects" Margin="0">Refresh</Button>
+              <Button DockPanel.Dock="Right" Click="OpenProjectDomain">Open .test</Button>
               <Button DockPanel.Dock="Right" Click="NewProject">New project</Button>
               <TextBlock Text="Projects" VerticalAlignment="Center" FontWeight="SemiBold"/>
             </DockPanel>
-            <ListBox x:Name="Projects" Height="102" MouseDoubleClick="OpenProject" BorderBrush="#DCE6E4">
-              <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5,3"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,16,0"/><TextBlock Text="{Binding Url}" Foreground="#087F73"/></DockPanel></DataTemplate></ListBox.ItemTemplate>
+            <ListBox x:Name="Projects" Height="102" MouseDoubleClick="OpenProject" BorderBrush="{DynamicResource Outline}">
+              <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5,3"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,16,0"/><StackPanel><TextBlock Text="{Binding Url}" Foreground="{DynamicResource Link}"/><TextBlock Text="{Binding DomainUrl}" Foreground="{DynamicResource Link}"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock Text="Double-click a project to open it." Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
+            <TextBlock Text="Double-click to open localhost. Select a project and choose Open .test for its local domain." Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
@@ -105,13 +106,31 @@
               <Button Click="SavePorts">Save ports</Button>
             </WrapPanel>
             <TextBlock Text="Bind address: 127.0.0.1 • Stop services before changing settings." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
-            <Separator Margin="0,14,0,12" Background="#DCE6E4"/>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
             <TextBlock Text="Auto Start" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <StackPanel x:Name="StartupActions">
               <CheckBox x:Name="AutoStartServicesCheck" Content="Start Apache and MySQL when KebDee opens" Margin="0,0,0,8"/>
               <CheckBox x:Name="StartWithWindowsCheck" Content="Open KebDee DevServer when I sign in to Windows" Margin="0,0,0,10"/>
               <Button Click="SaveStartup" HorizontalAlignment="Left">Save startup settings</Button>
               <TextBlock Text="Both are optional. Turn off Windows startup before moving this portable folder." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="Local domains" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="DomainActions">
+              <CheckBox x:Name="VirtualHostsCheck" Content="Enable automatic .test virtual hosts" Margin="0,0,0,10"/>
+              <Button Click="SyncDomains" HorizontalAlignment="Left">Save &amp; sync hosts</Button>
+              <TextBlock Text="Stop Apache first. Administrator approval is needed only to sync Windows hosts. Sync again after adding or removing projects, then start Apache. Turn off and sync before moving the folder." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            </StackPanel>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
+            <TextBlock Text="Appearance &amp; tray" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="AppearanceActions">
+              <CheckBox x:Name="DarkModeCheck" Content="Dark mode" Margin="0,0,0,8"/>
+              <CheckBox x:Name="MinimizeToTrayCheck" Content="Minimize to system tray (keep services running)" Margin="0,0,0,10"/>
+              <Button Click="SaveAppearance" HorizontalAlignment="Left">Save appearance</Button>
+              <TextBlock Text="Closing the window still stops services and exits." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
             </StackPanel>
           </StackPanel>
         </Border>
@@ -122,7 +141,7 @@
         </Border>
       </StackPanel>
     </ScrollViewer>
-    <Border Grid.Row="2" Background="White" BorderBrush="#DCE6E4" BorderThickness="0,1,0,0" Padding="24,9">
+    <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="24,9">
       <DockPanel><TextBlock DockPanel.Dock="Right" Text="Free and open source • MIT (launcher)" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="RootLabel" Style="{StaticResource SmallLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/></DockPanel>
     </Border>
   </Grid>

@@ -1,11 +1,11 @@
 # KebDee DevServer
-**Free local web development for Windows** · 0.2.1 preview
+**Free local web development for Windows** · 0.3.0 preview
 
 โปรแกรมต้นแบบสำหรับควบคุม Web Server บน Windows 11 x64 พัฒนาเองด้วย C# / .NET 10 / WPF
 ตั้งเป้าแจกฟรีและเปิด Source Code (MIT สำหรับ launcher เท่านั้น)
 
 ## สถานะรุ่นนี้
-รุ่น 0.1.0 ผ่านการ Build และผู้ใช้ยืนยันสถานะ Apache / MySQL Running บน Windows 11 แล้ว รุ่น 0.2.0 นี้เพิ่ม Component Manager และ SQL Backup ยังต้องทดสอบ Build และการทำงานใหม่บน Windows ก่อนเผยแพร่ binary
+รุ่น 0.1.0 ผ่านการ Build และผู้ใช้ยืนยันสถานะ Apache / MySQL Running บน Windows 11 แล้ว รุ่น 0.2.0 เพิ่ม Component Manager และ SQL Backup; รุ่น 0.2.1 เพิ่ม Auto Start. รุ่น 0.3.0 เพิ่ม Local domains, Dark mode และ System tray. ต้องทดสอบ Build และการทำงานใหม่บน Windows ก่อนเผยแพร่ binary
 
 Source นี้ไม่มี Apache, PHP, MySQL หรือ phpMyAdmin บรรจุอยู่
 มีสคริปต์สำหรับ Build และนำเข้า ZIP ของผู้ผลิตโดยไม่แก้ไขชุด XAMPP/Laragon เดิม
@@ -38,10 +38,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Portable.ps1
 
 ไฟล์ใน runtime-cache จะตรวจ checksum ก่อนใช้และไม่เขียนทับ runtime เดิม ตัวติดตั้ง GUI ใช้ SHA256 สำหรับ Apache/PHP/phpMyAdmin ส่วน MySQL ใช้ MD5 ตามที่ผู้ผลิตประกาศ (ตรวจป้องกันความผิดพลาดของการโอนข้อมูล ไม่ใช่การยืนยันลายเซ็น PGP) ต้องยืนยันก่อนดาวน์โหลด MySQL และควรตรวจลายเซ็นผู้ผลิตเพิ่มเติมก่อนการใช้งานที่มีความเสี่ยงสูง คลังรุ่นนี้ผูกรุ่นไว้ ณ 22 ธ.ค. 2026; หาก URL หมดอายุ ต้องอัปเดต manifest จากผู้ผลิต ไม่ปิดการตรวจ hash
 
-### วิธีอัปเกรดจาก v0.1.0 โดยไม่แตะข้อมูล
+### วิธีอัปเกรดจากรุ่นเดิมโดยไม่แตะข้อมูล
 1. ใช้ Stop All และปิดโปรแกรมเดิม
 2. สำรองข้อมูล project และ MySQL ก่อนเสมอ
-3. Build v0.2.0 ลงโฟลเดอร์ใหม่ (ไม่ใช้โฟลเดอร์ runtime เดิม)
+3. Build v0.3.0 ลงโฟลเดอร์ใหม่ (ไม่ใช้โฟลเดอร์ runtime เดิม)
 4. รันสคริปต์จาก Source รุ่นใหม่ โดยระบุโฟลเดอร์ Build และโฟลเดอร์โปรแกรมเดิมจริง
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Upgrade-Portable.ps1 -BuiltRoot ".\dist\KebDeeDevServer" -InstalledRoot "C:\Users\YourName\KebDeeDevServer"
@@ -87,6 +87,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Upgrade-Portable.p
 6. จาก PHP PDO ของคุณ ใช้ host 127.0.0.1; port 3307; dbname ตามที่สร้าง; charset utf8mb4
    แนะนำสร้าง MySQL user แยกสำหรับแต่ละโปรเจกต์ แทนใช้ root
 7. กด Stop all ก่อนปิด/ย้ายโปรแกรมหรือสำรองข้อมูล MySQL
+
+### ฟีเจอร์ใหม่ v0.3.0
+- **Local domains:** หยุด Apache, เปิด Enable automatic .test virtual hosts, กด Save & sync hosts และยืนยัน UAC จากนั้น Start Apache ใหม่ โฟลเดอร์ `www/kebdeeapp` จะเปิดได้ที่ `http://kebdeeapp.test:8080/` (ใช้พอร์ต HTTP ที่ตั้งไว้) เลือกโปรเจกต์แล้วกด Open .test; ชื่อโดเมนรองรับ a–z, 0–9, hyphen เท่านั้น
+- เมื่อเพิ่ม/ลบโปรเจกต์ ให้หยุด Apache แล้วซิงก์ hosts อีกครั้งก่อน Start Apache ใหม่. โปรแกรมจัดการเฉพาะ block ของ installation นี้ และสำรอง hosts ก่อนเปลี่ยนแปลง; mapping ที่ขัดแย้งกับ IP อื่นจะถูกปฏิเสธ. ก่อนย้ายหรือลบโปรแกรม ให้ปิด Local domains และซิงก์เพื่อถอนรายการของสำเนานี้
+- **Dark mode:** เลือก Dark mode ใน Appearance & tray แล้วกด Save appearance. การตั้งค่ายังคงอยู่เมื่อเปิดใหม่; controls ของ Windows บางส่วนใช้สีตามระบบ
+- **System tray:** เลือก Minimize to system tray แล้วบันทึก. เมื่อกดย่อ โปรแกรมจะอยู่ใน notification area โดย Apache/MySQL ยังทำงาน. ดับเบิลคลิกไอคอนเพื่อเปิด dashboard; เมนูคลิกขวามี Start all, Stop all และ Exit. กด X หรือ Exit เพื่อหยุดบริการและออกตามปกติ
+- ทุกฟีเจอร์ใหม่ปิดไว้ตามค่าเริ่มต้น. ไม่เปิด HTTPS หรือเปิดพอร์ตให้เข้าถึงจากเครือข่ายภายนอกโดยอัตโนมัติ
 
 ### โครงสร้างหลัง Build และติดตั้ง ZIP
 ```
@@ -144,20 +151,19 @@ KebDeeDevServer/
 
 ## ทดสอบก่อนเผยแพร่
 ดู tests/WINDOWS-SMOKE.md และ tests/Smoke-Test.ps1 ใน Source Code
-รุ่น 0.1.0 เคยทำงานจริงบน Windows; รุ่น 0.2.0 ต้อง Build และทดสอบฟีเจอร์ที่เพิ่มขึ้นก่อนประกาศ stable release
+รุ่น 0.1.0–0.2.1 ผ่านการทดลองของผู้ใช้บน Windows; รุ่น 0.3.0 ต้อง Build และทดสอบฟีเจอร์ที่เพิ่มขึ้นก่อนประกาศ stable release
 มี GitHub Actions workflow สำหรับ build บน Windows; ดูสถานะจริงใน Actions ของ repository ก่อนเผยแพร่
 
 ## สร้าง ZIP Lite ฟรีเพื่อทดลองแจก
 เมื่อ Build และทดสอบแล้ว:
 ```powershell
-.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.2.1.zip"
+.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.3.0.zip"
 ```
 ใช้รายการไฟล์ที่กำหนดไว้เท่านั้น ไม่บรรจุ runtime ZIP, config, database, password, project files หรือ logs
 ตรวจสอบรายการ third-party notices ของ .NET runtime ที่ Build มา และเงื่อนไขทั้งหมดใน THIRD-PARTY.md ก่อนแจกจริง
 จากนั้นจึงเผยแพร่ Source และ Lite ZIP ผ่าน GitHub Releases พร้อม SHA256 และคำเตือน preview/unsigned
 
-## Roadmap (หลัง v0.2.0)
-- Auto Virtual Host .test และการจัดการ hosts อย่างมี consent
+## Roadmap (หลัง v0.3.0)
 - HTTPS/mkcert, MariaDB, Nginx, FastCGI/PHP แยกต่อโปรเจกต์
-- System Tray, UI ไทย/อังกฤษ, backup/restore, version manager และ installer
+- UI ไทย/อังกฤษ, backup/restore, version manager และ installer
 - Code signing, release automation, security and compatibility testing
