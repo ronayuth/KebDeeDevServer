@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>KebDeeDevServer</AssemblyName>
     <RootNamespace>KebDeeDevServer</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>

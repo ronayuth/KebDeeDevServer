@@ -14,6 +14,7 @@ public sealed class DevSettings
     public int HttpPort { get; set; } = 8080;
     public int DbPort { get; set; } = 3307;
     public string PhpVersion { get; set; } = "";
+    public bool AutoStartServices { get; set; } = false;
 }
 
 public sealed class DevStack

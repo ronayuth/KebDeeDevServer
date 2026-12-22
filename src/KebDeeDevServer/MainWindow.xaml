@@ -7,7 +7,7 @@
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
           <TextBlock Text="LOCAL DEVELOPMENT" Foreground="#A9D6CF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-          <TextBlock Text="Portable  •  v0.2.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
+          <TextBlock Text="Portable  •  v0.2.1 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <Border Width="46" Height="46" Background="#D2F6EB" CornerRadius="12" Margin="0,0,13,0">
@@ -105,6 +105,14 @@
               <Button Click="SavePorts">Save ports</Button>
             </WrapPanel>
             <TextBlock Text="Bind address: 127.0.0.1 • Stop services before changing settings." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            <Separator Margin="0,14,0,12" Background="#DCE6E4"/>
+            <TextBlock Text="Auto Start" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="StartupActions">
+              <CheckBox x:Name="AutoStartServicesCheck" Content="Start Apache and MySQL when KebDee opens" Margin="0,0,0,8"/>
+              <CheckBox x:Name="StartWithWindowsCheck" Content="Open KebDee DevServer when I sign in to Windows" Margin="0,0,0,10"/>
+              <Button Click="SaveStartup" HorizontalAlignment="Left">Save startup settings</Button>
+              <TextBlock Text="Both are optional. Turn off Windows startup before moving this portable folder." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border Background="#172D32" CornerRadius="12" Padding="15">

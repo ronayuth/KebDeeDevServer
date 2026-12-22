@@ -1,4 +1,7 @@
 using System.ComponentModel;
+using Microsoft.Win32;
+using System.Security.Cryptography;
+using System.Text;
 using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -15,6 +18,7 @@ public partial class MainWindow : Window
     private readonly DevStack stack;
     private readonly DispatcherTimer refreshTimer;
     private bool busy, ready, canClose;
+    private bool initialStartupHandled;
     private CancellationTokenSource? downloadCancellation;
     private string LocalUrl => $"http://127.0.0.1:{stack.Settings.HttpPort}/";
     private record Project(string Name, string Url);
@@ -29,6 +33,8 @@ public partial class MainWindow : Window
         ReloadPhp();
         RefreshProjectList();
         ready = true;
+        LoadStartupSettings();
+        ContentRendered += OnInitialContentRendered;
         UpdateStatus();
         refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         refreshTimer.Tick += (_,_) => { if (!busy) UpdateStatus(); };
@@ -58,6 +64,7 @@ public partial class MainWindow : Window
         PhpVersions.IsEnabled = !busy && !stack.ApacheOwned;
         DownloadActions.IsEnabled = !busy && !stack.ApacheOwned && !stack.MysqlOwned;
         CancelDownloadButton.IsEnabled = downloadCancellation is not null;
+        StartupActions.IsEnabled = !busy;
     }
     private static Brush BrushFor(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     private static void SetStatus(TextBlock block, bool running, bool owned, bool installed)
@@ -155,6 +162,86 @@ public partial class MainWindow : Window
     {
         var path=stack.At("backup"); Directory.CreateDirectory(path); OpenFolder(path);
     });
+    // A unique per-installation name avoids changing other portable copies.
+    private const string WindowsRunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private string WindowsRunName => "KebDeeDevServer-" + Convert.ToHexString(SHA256.HashData(
+        Encoding.UTF8.GetBytes(Path.GetFullPath(stack.Root).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)
+            .ToUpperInvariant())))[..16];
+    private string WindowsRunCommand => "\"" + stack.At("KebDeeDevServer.exe") + "\"";
+    private bool IsWindowsStartupEnabled()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(WindowsRunKey,false);
+        var value = key?.GetValue(WindowsRunName,null,RegistryValueOptions.DoNotExpandEnvironmentNames) as string;
+        if (value is null) return false;
+        if (!string.Equals(value,WindowsRunCommand,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The startup entry is not owned by this copy. Review it in Windows Settings.");
+        return true;
+    }
+    private void SetWindowsStartup(bool enabled)
+    {
+        if (IsWindowsStartupEnabled() == enabled) return;
+        if (enabled)
+        {
+            if (!File.Exists(stack.At("KebDeeDevServer.exe"))) throw new FileNotFoundException("Cannot find the portable launcher.");
+            using var key = Registry.CurrentUser.CreateSubKey(WindowsRunKey,true)
+                ?? throw new InvalidOperationException("Could not open the current-user startup registry key.");
+            key.SetValue(WindowsRunName,WindowsRunCommand,RegistryValueKind.String);
+        }
+        else
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(WindowsRunKey,true);
+            key?.DeleteValue(WindowsRunName,false);
+        }
+    }
+    private void LoadStartupSettings()
+    {
+        AutoStartServicesCheck.IsChecked = stack.Settings.AutoStartServices;
+        try
+        {
+            StartWithWindowsCheck.IsChecked = IsWindowsStartupEnabled();
+            StartWithWindowsCheck.IsEnabled = true;
+        }
+        catch (Exception ex)
+        {
+            StartWithWindowsCheck.IsChecked = false;
+            StartWithWindowsCheck.IsEnabled = false;
+            Log("Windows startup setting unavailable: " + ex.Message);
+        }
+    }
+    private async void SaveStartup(object sender,RoutedEventArgs e)
+    {
+        bool canChangeWindows = StartWithWindowsCheck.IsEnabled;
+        await Perform(() =>
+        {
+            bool old = stack.Settings.AutoStartServices;
+            bool services = AutoStartServicesCheck.IsChecked == true;
+            bool windows = StartWithWindowsCheck.IsChecked == true;
+            try
+            {
+                stack.Settings.AutoStartServices = services;
+                try { stack.SaveSettings(); }
+                catch { stack.Settings.AutoStartServices = old; throw; }
+                if (canChangeWindows) SetWindowsStartup(windows);
+                Log("Startup preferences saved.");
+            }
+            finally { LoadStartupSettings(); }
+            return Task.CompletedTask;
+        });
+    }
+    private async void OnInitialContentRendered(object? sender,EventArgs e)
+    {
+        if (initialStartupHandled) return;
+        initialStartupHandled = true;
+        ContentRendered -= OnInitialContentRendered;
+        if (!stack.Settings.AutoStartServices) return;
+        if (!stack.ApacheInstalled || !stack.MysqlInstalled || !stack.PhpInstalled)
+        {
+            Log("Auto Start skipped: install required components first.");
+            return;
+        }
+        Log("Auto Start enabled. Starting local services.");
+        await Perform(StartBoth);
+    }
     private async Task StartBoth()
     {
         // Preflight both components before launching either.

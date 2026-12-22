@@ -1,5 +1,5 @@
 # KebDee DevServer
-**Free local web development for Windows** · 0.2.0 preview
+**Free local web development for Windows** · 0.2.1 preview
 
 โปรแกรมต้นแบบสำหรับควบคุม Web Server บน Windows 11 x64 พัฒนาเองด้วย C# / .NET 10 / WPF
 ตั้งเป้าแจกฟรีและเปิด Source Code (MIT สำหรับ launcher เท่านั้น)
@@ -110,6 +110,14 @@ KebDeeDevServer/
   scripts/
 ```
 
+## Auto Start (v0.2.1)
+- เปิด Settings > Auto Start เลือก Start Apache and MySQL when KebDee opens
+- เลือก Open KebDee DevServer when I sign in to Windows หากต้องการเปิดโปรแกรมหลังเข้าสู่ Windows
+- กด Save startup settings; ค่าเริ่มต้นของทั้งสองตัวเลือกคือปิด
+- ระบบเริ่มบริการใช้ขั้นตอน preflight เดิม (localhost only, ตรวจ port และ runtime) หากส่วนประกอบไม่ครบจะไม่ดาวน์โหลดอัตโนมัติ
+- Windows startup เป็น per-user entry เฉพาะสำเนา portable นี้ใน HKCU Run ไม่ต้องใช้ Administrator; ปิดตัวเลือกก่อนย้ายหรือลบโฟลเดอร์
+- การเปิดโปรแกรมไม่ใช่ Windows Service; ปิดโปรแกรมด้วย Stop All เพื่อปิด MySQL อย่างปลอดภัย
+
 ## ฟีเจอร์ในต้นแบบ
 - Component Manager: ดาวน์โหลดพร้อม progress/cancel, เลือก PHP 8.4 เพิ่ม, ตรวจ checksum และไม่ทับ runtime ที่มีอยู่
 - SQL Backup: mysqldump ทุกฐานข้อมูลไปที่ backup แบบ local; ไม่ใช่ระบบ restore อัตโนมัติ และ non-transactional tables ต้องหยุดการเขียนเพื่อให้ snapshot สอดคล้องกัน
@@ -142,7 +150,7 @@ KebDeeDevServer/
 ## สร้าง ZIP Lite ฟรีเพื่อทดลองแจก
 เมื่อ Build และทดสอบแล้ว:
 ```powershell
-.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.2.0.zip"
+.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.2.1.zip"
 ```
 ใช้รายการไฟล์ที่กำหนดไว้เท่านั้น ไม่บรรจุ runtime ZIP, config, database, password, project files หรือ logs
 ตรวจสอบรายการ third-party notices ของ .NET runtime ที่ Build มา และเงื่อนไขทั้งหมดใน THIRD-PARTY.md ก่อนแจกจริง

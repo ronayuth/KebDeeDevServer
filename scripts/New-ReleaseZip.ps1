@@ -5,7 +5,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Root) { $Root = Join-Path $PSScriptRoot '..' }
-if (-not $Output) { $Output = Join-Path $PSScriptRoot '..\..\KebDeeDevServer-Portable-Lite-0.2.0.zip' }
+if (-not $Output) { $Output = Join-Path $PSScriptRoot '..\..\KebDeeDevServer-Portable-Lite-0.2.1.zip' }
 $Root = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Root)
 $Output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 if (Test-Path -LiteralPath $Output) { throw 'Output already exists.' }
