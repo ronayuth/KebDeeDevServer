@@ -59,7 +59,7 @@ internal sealed class RuntimeInstaller
         Directory.CreateDirectory(cache);
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
         using var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("KebDeeDevServer/0.4");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("KebDeeDevServer/0.5");
         foreach (var p in packages)
         {
             token.ThrowIfCancellationRequested();
@@ -134,7 +134,7 @@ internal sealed class RuntimeInstaller
     {
         // Restrict redirects to HTTPS and the vendor/CDN allowed origins.
         string[] hosts = ["www.apachelounge.com","apachelounge.com","downloads.php.net","windows.php.net",
-            "dev.mysql.com","cdn.mysql.com","downloads.mysql.com","files.phpmyadmin.net","www.phpmyadmin.net"];
+            "dev.mysql.com","cdn.mysql.com","downloads.mysql.com","files.phpmyadmin.net","www.phpmyadmin.net","nodejs.org","getcomposer.org"];
         for (int i=0; i<8; i++)
         {
             if (uri.Scheme != Uri.UriSchemeHttps || !uri.IsDefaultPort || !hosts.Contains(uri.Host,StringComparer.OrdinalIgnoreCase) || uri.UserInfo.Length!=0)
@@ -151,6 +151,93 @@ internal sealed class RuntimeInstaller
             return response;
         }
         throw new IOException("Too many download redirects.");
+    }
+
+    internal async Task ImportNginxAsync(string archive,string digest,CancellationToken token)
+    {
+        var pkg=new RuntimePackage("Nginx Windows ZIP","bin/nginx",Path.GetFileName(archive),"","SHA256",digest,
+            "nginx.exe",false,["nginx.exe","conf/mime.types","conf/fastcgi_params"]);
+        await ImportVerifiedZip(pkg,archive,token);
+    }
+    internal async Task ImportPhpAsync(string archive,string digest,string folder,CancellationToken token)
+    {
+        if(!System.Text.RegularExpressions.Regex.IsMatch(folder,@"^php-8\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9]+)?\z"))
+            throw new ArgumentException("Use a folder label such as php-8.4.29 (match the ZIP version).");
+        var pkg=new RuntimePackage("PHP "+folder,"bin/php/"+folder,Path.GetFileName(archive),"","SHA256",digest,
+            "php.exe",false,["php.exe","php-cgi.exe","php8apache2_4.dll","php8ts.dll","ext/php_mysqli.dll","ext/php_pdo_mysql.dll"]);
+        await ImportVerifiedZip(pkg,archive,token);
+    }
+    private async Task ImportVerifiedZip(RuntimePackage pkg,string archive,CancellationToken token)
+    {
+        if(!System.Text.RegularExpressions.Regex.IsMatch(pkg.Digest,@"^[a-fA-F0-9]{64}\z"))
+            throw new ArgumentException("Enter a trusted SHA256 digest for this package.");
+        if(Directory.Exists(Target(pkg)))throw new IOException("Runtime already exists. It was not overwritten.");
+        Directory.CreateDirectory(cache);
+        string copy=Path.Combine(cache,"import-"+Guid.NewGuid().ToString("N")+".zip");
+        try
+        {
+            progress.Report(new("Verifying ZIP…",null));
+            await using(var input=File.OpenRead(archive))
+            await using(var output=new FileStream(copy,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                await input.CopyToAsync(output,token);
+            if(!await HashMatches(copy,pkg,token))throw new IOException("SHA256 does not match.");
+            progress.Report(new("Extracting "+pkg.Name+"…",null));
+            await Task.Run(()=>Extract(pkg,copy,Target(pkg),token),token);
+            progress.Report(new(pkg.Name+" installed.",100));
+        }
+        finally{if(File.Exists(copy))File.Delete(copy);}
+    }
+    internal async Task InstallComposerAsync(CancellationToken token)
+    {
+        // Pinned digest from the publisher's Composer 2.11.4 version history.
+        var pkg=new RuntimePackage("Composer 2.11.4","tools/composer","composer-2.11.4.phar",
+            "https://getcomposer.org/download/2.11.4/composer.phar","SHA256",
+            "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de","",false,[]);
+        string dest=Target(pkg);
+        if(Directory.Exists(dest))throw new IOException("Composer already exists. It was not overwritten.");
+        Directory.CreateDirectory(cache);
+        using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}) {Timeout=Timeout.InfiniteTimeSpan};
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("KebDeeDevServer/0.5");
+        string phar=await DownloadAsync(http,pkg,token);
+        string stage=Path.Combine(root,"tools",".composer-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stage);
+        try
+        {
+            File.Copy(phar,Path.Combine(stage,"composer.phar"),false);
+            File.WriteAllText(Path.Combine(stage,"composer.bat"),
+                "@echo off\r\nif not defined KEBDEE_PHP (echo Open the KebDee terminal first. & exit /b 1)\r\n\"%KEBDEE_PHP%\" \"%~dp0composer.phar\" %*\r\n");
+            if(Directory.Exists(dest))throw new IOException("Composer already exists.");
+            Directory.Move(stage,dest);
+            progress.Report(new("Composer installed.",100));
+        }
+        finally{if(Directory.Exists(stage))Directory.Delete(stage,true);}
+    }
+    internal async Task InstallNodeAsync(CancellationToken token)
+    {
+        const string version="v24.24.0";
+        string filename="node-"+version+"-win-x64.zip";
+        if(Directory.Exists(Path.Combine(root,"bin","node")))throw new IOException("Node.js already exists. It was not overwritten.");
+        // Obtain the exact pinned version's SHA256 manifest over the official HTTPS origin.
+        // Independent verification of its detached signature is not automated.
+        using var http=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}) {Timeout=TimeSpan.FromSeconds(25)};
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("KebDeeDevServer/0.5");
+        using var response=await http.GetAsync("https://nodejs.org/dist/"+version+"/SHASUMS256.txt",HttpCompletionOption.ResponseHeadersRead,token);
+        response.EnsureSuccessStatusCode();
+        await using var input=await response.Content.ReadAsStreamAsync(token);
+        using var buffer=new MemoryStream();
+        byte[] bytes=new byte[4096];int n;
+        while((n=await input.ReadAsync(bytes.AsMemory(),token))>0)
+        {
+            if(buffer.Length+n>65536)throw new IOException("Invalid Node.js checksum manifest size.");
+            buffer.Write(bytes,0,n);
+        }
+        var entries=System.Text.Encoding.UTF8.GetString(buffer.ToArray()).Split('\n')
+            .Select(line=>System.Text.RegularExpressions.Regex.Split(line.Trim(),@"\s+"))
+            .Where(a=>a.Length==2&&a[1].TrimStart('*')==filename&&System.Text.RegularExpressions.Regex.IsMatch(a[0],@"^[a-fA-F0-9]{64}\z")).ToArray();
+        if(entries.Length!=1)throw new IOException("Expected checksum is missing from the official manifest.");
+        var pkg=new RuntimePackage("Node.js "+version+" LTS","bin/node",filename,"https://nodejs.org/dist/"+version+"/"+filename,
+            "SHA256",entries[0][0],"node.exe",false,["node.exe","npm.cmd","node_modules/npm/bin/npm-cli.js"]);
+        await InstallAsync([pkg],token);
     }
 
     internal async Task ImportMariaDbAsync(string archive,string digest,CancellationToken token)
@@ -223,7 +310,10 @@ internal sealed class RuntimeInstaller
                 if (reader.ReadUInt16()!=0x5A4D) throw new IOException("Invalid executable.");
                 reader.BaseStream.Position=0x3C;
                 reader.BaseStream.Position=reader.ReadInt32();
-                if (reader.ReadUInt32()!=0x4550 || reader.ReadUInt16()!=0x8664) throw new IOException("Expected Windows AMD64 executable.");
+                if(reader.ReadUInt32()!=0x4550)throw new IOException("Invalid PE executable.");
+                ushort machine=reader.ReadUInt16();
+                if(machine!=0x8664 && !(p.Folder=="bin/nginx"&&machine==0x014C))
+                    throw new IOException("Expected Windows AMD64 executable (x86 also accepted for standalone Nginx).");
             }
             token.ThrowIfCancellationRequested();
             if (Directory.Exists(dest) || File.Exists(dest)) throw new IOException("Destination already exists.");

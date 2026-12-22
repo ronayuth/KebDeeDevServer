@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     private bool initialStartupHandled;
     private CancellationTokenSource? downloadCancellation;
     private string LocalUrl => $"http://127.0.0.1:{stack.Settings.HttpPort}/";
-    private record Project(string Name, string Url, string? DomainHost, string? DomainUrl);
+    private record Project(string Name, string Url, string? DomainHost, string? DomainUrl,string PhpLabel);
     private Forms.NotifyIcon? trayIcon;
     private Forms.ToolStripMenuItem? trayStart, trayStop;
 
@@ -34,6 +34,7 @@ public partial class MainWindow : Window
         HttpInput.Text = stack.Settings.HttpPort.ToString();
         DbInput.Text = stack.Settings.DbPort.ToString();
         EngineSelector.SelectedIndex=stack.IsMariaDb?1:0;
+        WebServerSelector.SelectedIndex=stack.IsNginx?1:0;
         HttpsCheck.IsChecked=stack.Settings.EnableHttps;
         HttpsPortInput.Text=stack.Settings.HttpsPort.ToString();
         ThaiUiCheck.IsChecked=stack.Settings.ThaiUi;
@@ -68,6 +69,11 @@ public partial class MainWindow : Window
     private void UpdateStatus()
     {
         EngineTitle.Text=stack.DatabaseName;
+        WebServerTitle.Text=stack.WebServerName;
+        DeveloperToolsStatus.Text="Composer: "+UiText.T(stack.ComposerInstalled?"Installed":"Not installed")+"  •  Node.js: "+UiText.T(stack.NodeInstalled?"Installed":"Not installed");
+        WebServerActions.IsEnabled=!busy&&!stack.ApacheOwned;
+        DeveloperToolActions.IsEnabled=!busy&&!stack.ApacheOwned&&!stack.MysqlOwned;
+        ProjectPhpButton.IsEnabled=!busy&&!stack.ApacheOwned&&stack.IsNginx&&stack.Settings.EnableVirtualHosts;
         SetStatus(ApacheStatus, stack.ApacheRunning, stack.ApacheOwned, stack.ApacheInstalled);
         SetStatus(MysqlStatus, stack.MysqlRunning, stack.MysqlOwned, stack.MysqlInstalled);
         PhpStatus.Text = UiText.T(stack.PhpInstalled ? "● Ready" : "● Not installed");
@@ -148,14 +154,18 @@ public partial class MainWindow : Window
             {
                 downloadCancellation?.Dispose(); downloadCancellation = null;
                 stack.SelectInstalledPhpIfNeeded();
-                ReloadPhp();
+                ReloadPhp(); RefreshProjectList();
             }
         });
     }
     private async void DownloadCore(object sender,RoutedEventArgs e)
     {
         var packages = new List<RuntimePackage>();
-        if (!stack.ApacheInstalled) packages.Add(RuntimeInstaller.Apache);
+        if (!stack.ApacheInstalled)
+        {
+            if(stack.IsNginx){MessageBox.Show("Import the official Nginx Windows ZIP first.");return;}
+            packages.Add(RuntimeInstaller.Apache);
+        }
         if (!stack.PhpInstalled) packages.Add(RuntimeInstaller.Php83);
         if (!stack.MysqlInstalled)
         {
@@ -203,6 +213,94 @@ public partial class MainWindow : Window
             finally { downloadCancellation=null; DownloadProgressBar.IsIndeterminate=false; }
         });
     }
+    private async Task RunOptionalInstall(Func<RuntimeInstaller,CancellationToken,Task> action)
+    {
+        if(busy||stack.ApacheOwned||stack.MysqlOwned)return;
+        await Perform(async()=>
+        {
+            using var cts=new CancellationTokenSource();
+            downloadCancellation=cts;CancelDownloadButton.IsEnabled=true;
+            try
+            {
+                var progress=new Progress<InstallProgress>(p=>{DownloadMessage.Text=p.Text;DownloadProgressBar.IsIndeterminate=p.Percent is null;DownloadProgressBar.Value=p.Percent??0;});
+                await action(new RuntimeInstaller(stack.Root,progress),cts.Token);
+                stack.SelectInstalledPhpIfNeeded();ReloadPhp();RefreshProjectList();
+                Log("Optional component installation complete.");
+            }
+            catch(OperationCanceledException){Log("Installation cancelled.");DownloadMessage.Text="Installation cancelled.";}
+            catch{DownloadMessage.Text="Installation failed. See activity log.";throw;}
+            finally{downloadCancellation=null;DownloadProgressBar.IsIndeterminate=false;}
+        });
+    }
+    private void OpenPhpDownloads(object sender,RoutedEventArgs e)=>Guard(()=>Process.Start(
+        new ProcessStartInfo("https://windows.php.net/download/"){UseShellExecute=true}));
+    private void OpenNginxDownloads(object sender,RoutedEventArgs e)=>Guard(()=>Process.Start(
+        new ProcessStartInfo("https://nginx.org/en/download.html"){UseShellExecute=true}));
+    private async void ImportPhp(object sender,RoutedEventArgs e)
+    {
+        if(busy||stack.ApacheOwned||stack.MysqlOwned)return;
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="PHP Thread Safe x64 ZIP (*.zip)|*.zip",CheckFileExists=true};
+        if(picker.ShowDialog(this)!=true)return;
+        string? folder=AskText("PHP version","Enter the matching version folder, for example php-8.4.29.");
+        if(folder is null)return;
+        string? digest=AskText("Verify PHP","Paste the SHA256 published for the official Windows Thread Safe x64 ZIP.");
+        if(digest is null)return;
+        await RunOptionalInstall((installer,token)=>installer.ImportPhpAsync(picker.FileName,digest,folder,token));
+    }
+    private async void ImportNginx(object sender,RoutedEventArgs e)
+    {
+        if(busy||stack.ApacheOwned||stack.MysqlOwned)return;
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="Official Nginx Windows ZIP (*.zip)|*.zip",CheckFileExists=true};
+        if(picker.ShowDialog(this)!=true)return;
+        string? digest=AskText("Verify Nginx","Verify the official Nginx PGP signature independently first, then enter the SHA256 of that verified Windows ZIP. Do not hash an unverified download.");
+        if(digest is null)return;
+        await RunOptionalInstall((installer,token)=>installer.ImportNginxAsync(picker.FileName,digest,token));
+    }
+    private async void DownloadComposer(object sender,RoutedEventArgs e)
+    {
+        if(stack.ComposerInstalled){MessageBox.Show("Composer is already installed.");return;}
+        await RunOptionalInstall((installer,token)=>installer.InstallComposerAsync(token));
+    }
+    private async void DownloadNode(object sender,RoutedEventArgs e)
+    {
+        if(stack.NodeInstalled){MessageBox.Show("Node.js is already installed.");return;}
+        if(MessageBox.Show("Download Node.js 24 LTS over HTTPS and verify its official SHA256 manifest? PGP signature verification is not automated.",
+            "Install Node.js",MessageBoxButton.YesNo,MessageBoxImage.Information)!=MessageBoxResult.Yes)return;
+        await RunOptionalInstall((installer,token)=>installer.InstallNodeAsync(token));
+    }
+    private async void SaveWebServer(object sender,RoutedEventArgs e)=>await Perform(()=>
+    {
+        try
+        {
+            stack.ChangeWebServer(WebServerSelector.SelectedIndex==1?"Nginx":"Apache");
+            RefreshProjectList();
+            Log("Selected "+stack.WebServerName+". Start the web server to apply.");
+        }
+        finally{WebServerSelector.SelectedIndex=stack.IsNginx?1:0;}
+        return Task.CompletedTask;
+    });
+    private async void AssignProjectPhp(object sender,RoutedEventArgs e)
+    {
+        if(busy||stack.ApacheOwned||!stack.IsNginx||!stack.Settings.EnableVirtualHosts)return;
+        if(Projects.SelectedItem is not Project project||project.DomainHost is null)
+        {MessageBox.Show("Select a valid .test project first.");return;}
+        var choices=new[]{"(default)"}.Concat(stack.PhpVersions().Where(v=>File.Exists(stack.At("bin","php",v,"php-cgi.exe")))).ToArray();
+        var combo=new ComboBox{ItemsSource=choices,Margin=new Thickness(0,10,0,12)};
+        combo.SelectedItem=stack.Settings.ProjectPhp.TryGetValue(project.DomainHost,out string? version)&&choices.Contains(version)?version:choices[0];
+        var ok=new Button{Content=UiText.T("OK"),IsDefault=true,HorizontalAlignment=HorizontalAlignment.Right};
+        var panel=new StackPanel{Margin=new Thickness(20)};
+        panel.Children.Add(new TextBlock{Text=project.DomainHost});panel.Children.Add(combo);panel.Children.Add(ok);
+        var dialog=new Window{Owner=this,Title=UiText.T("Project PHP version"),Width=420,SizeToContent=SizeToContent.Height,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,
+            Background=(Brush)Application.Current.Resources["Page"],Content=panel};
+        ok.Click+=(_,_)=>dialog.DialogResult=true;
+        if(dialog.ShowDialog()!=true||combo.SelectedItem is not string chosen)return;
+        await Perform(()=>
+        {
+            stack.SetProjectPhp(project.DomainHost,chosen=="(default)"?null:chosen);
+            RefreshProjectList();Log("Project PHP assignment saved.");return Task.CompletedTask;
+        });
+    }
     private async void SaveEngine(object sender,RoutedEventArgs e)=>await Perform(()=>
     {
         string engine=EngineSelector.SelectedIndex==1?"MariaDB":"MySQL";
@@ -216,7 +314,7 @@ public partial class MainWindow : Window
         {
             if(!int.TryParse(HttpsPortInput.Text,out int port)) throw new ArgumentException("Enter a numeric HTTPS port.");
             stack.ChangeHttps(HttpsCheck.IsChecked==true,port);
-            Log("HTTPS settings saved. Start Apache to apply.");
+            Log("HTTPS settings saved. Start the web server to apply.");
         }
         finally { HttpsCheck.IsChecked=stack.Settings.EnableHttps; HttpsPortInput.Text=stack.Settings.HttpsPort.ToString(); }
         return Task.CompletedTask;
@@ -274,6 +372,7 @@ public partial class MainWindow : Window
         try { stack.SaveSettings(); }
         catch { stack.Settings.ThaiUi=oldThai;stack.Settings.CheckUpdatesOnOpen=oldUpdates;ThaiUiCheck.IsChecked=oldThai;UpdateAutoCheck.IsChecked=oldUpdates;throw; }
         UiText.Apply(stack.Settings.ThaiUi);
+        RefreshProjectList();
         return Task.CompletedTask;
     });
     private bool releaseCheckBusy;
@@ -405,7 +504,7 @@ public partial class MainWindow : Window
     {
         // Preflight both components before launching either.
         if (!stack.ApacheInstalled || !stack.MysqlInstalled || !stack.PhpInstalled)
-            throw new InvalidOperationException("Install Apache, MySQL and PHP first.");
+            throw new InvalidOperationException("Install the selected web server, database and PHP first.");
         if (!stack.ApacheOwned && !DevStack.PortAvailable(stack.Settings.HttpPort))
             throw new InvalidOperationException("HTTP port is occupied. Choose a different port.");
         if(!stack.ApacheOwned && stack.Settings.EnableHttps && !DevStack.PortAvailable(stack.Settings.HttpsPort))
@@ -448,7 +547,7 @@ public partial class MainWindow : Window
     private async void PhpChanged(object sender,SelectionChangedEventArgs e)
     {
         if (!ready || PhpVersions.SelectedItem is not string version) return;
-        await Perform(() => { stack.ChangePhp(version); Log("Selected " + version + ". Start Apache to apply."); return Task.CompletedTask; });
+        await Perform(() => { stack.ChangePhp(version); RefreshProjectList(); Log("Selected " + version + ". Start web server to apply."); return Task.CompletedTask; });
         ReloadPhp();
     }
     private void RefreshProjectList()
@@ -463,7 +562,7 @@ public partial class MainWindow : Window
             .Select(x => {
                 domains.TryGetValue(x, out string? host);
                 return new Project(x, LocalUrl + Uri.EscapeDataString(x) + "/", host,
-                    host is null ? null : stack.DomainUrl(host));
+                    host is null ? null : stack.DomainUrl(host), "PHP: "+stack.ProjectPhpVersion(host));
             }).ToArray();
     }
     private void OpenProjectDomain(object sender,RoutedEventArgs e) => Guard(() =>
@@ -471,7 +570,7 @@ public partial class MainWindow : Window
         if (Projects.SelectedItem is not Project project || project.DomainHost is null)
             throw new InvalidOperationException("Select a project with an enabled .test domain. Use letters, numbers and hyphens.");
         if (!stack.HasConfiguredDomain(project.DomainHost) || !DomainHosts.IsLoopbackMapped(project.DomainHost))
-            throw new InvalidOperationException("Stop Apache, save and sync local domains, then start Apache.");
+            throw new InvalidOperationException("Stop the web server, save and sync local domains, then start Apache.");
         OpenUrl(project.DomainUrl!);
     });
     private async void SyncDomains(object sender,RoutedEventArgs e)
@@ -481,7 +580,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (stack.ApacheOwned) throw new InvalidOperationException("Stop Apache first.");
+                if (stack.ApacheOwned) throw new InvalidOperationException("Stop the web server first.");
                 var names = desired ? stack.ProjectDomains().Select(x=>x.Host).ToArray() : Array.Empty<string>();
                 if (names.Length > 200) throw new InvalidOperationException("At most 200 local .test domains are supported.");
                 if (MessageBox.Show($"Update the Windows hosts file for {names.Length} local .test domains? Only KebDee's managed block will be changed. Windows will request administrator approval.",
@@ -501,7 +600,7 @@ public partial class MainWindow : Window
                 try { stack.SaveSettings(); }
                 catch { stack.Settings.EnableVirtualHosts = old; throw new IOException("Hosts were updated but settings could not be saved. Repeat the sync after fixing the settings file."); }
                 RefreshProjectList();
-                Log("Local domains synchronized. Start Apache to apply.");
+                Log("Local domains synchronized. Start the web server to apply.");
             }
             finally { VirtualHostsCheck.IsChecked = stack.Settings.EnableVirtualHosts; }
         });
@@ -607,7 +706,7 @@ public partial class MainWindow : Window
     }
     private void OpenUrl(string url)
     {
-        if (!stack.ApacheRunning) throw new InvalidOperationException("Start Apache first.");
+        if (!stack.ApacheRunning) throw new InvalidOperationException("Start the web server first.");
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
     private static void OpenFolder(string path) => Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, ArgumentList = { path } });
@@ -621,11 +720,18 @@ public partial class MainWindow : Window
     private void OpenWww(object sender,RoutedEventArgs e) => Guard(() => OpenFolder(stack.Www));
     private void OpenConfig(object sender,RoutedEventArgs e) => Guard(() => OpenFolder(stack.Etc));
     private void OpenLogs(object sender,RoutedEventArgs e) => Guard(() => OpenFolder(stack.Logs));
-    private void OpenTerminal(object sender,RoutedEventArgs e) => Guard(() =>
+    private void LaunchTerminal(string path,string version)
     {
-        var psi = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, WorkingDirectory = stack.Www };
-        psi.Environment["PATH"] = stack.Php + ";" + Path.Combine(stack.Mysql,"bin") + ";" + psi.Environment["PATH"];
+        var psi=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"cmd.exe")){UseShellExecute=false,WorkingDirectory=path};
+        psi.ArgumentList.Add("/d");
+        stack.PrepareTerminal(psi,version);
         Process.Start(psi);
+    }
+    private void OpenTerminal(object sender,RoutedEventArgs e)=>Guard(()=>LaunchTerminal(stack.Www,stack.Settings.PhpVersion));
+    private void OpenProjectTerminal(object sender,RoutedEventArgs e)=>Guard(()=>
+    {
+        if(Projects.SelectedItem is not Project project)throw new InvalidOperationException("Select a project first.");
+        LaunchTerminal(Path.Combine(stack.Www,project.Name),stack.ProjectPhpVersion(project.DomainHost));
     });
     private void CopyPassword(object sender,RoutedEventArgs e) => Guard(() =>
     {

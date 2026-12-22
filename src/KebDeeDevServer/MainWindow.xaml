@@ -7,7 +7,7 @@
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
           <TextBlock Text="{DynamicResource L0}" Foreground="#A9D6CF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-          <TextBlock Text="Portable  •  v0.4.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
+          <TextBlock Text="Portable  •  v0.5.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <Border Width="46" Height="46" Background="#D2F6EB" CornerRadius="12" Margin="0,0,13,0">
@@ -32,7 +32,7 @@
           <Border Style="{StaticResource Card}" Margin="0,0,7,0">
             <StackPanel>
               <TextBlock Text="{DynamicResource L7}" Style="{StaticResource SmallLabel}"/>
-              <TextBlock Text="Apache" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
+              <TextBlock x:Name="WebServerTitle" Text="Apache" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
               <TextBlock x:Name="ApacheStatus" Text="{DynamicResource L10}" FontWeight="SemiBold"/>
               <TextBlock x:Name="ApachePort" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
               <WrapPanel x:Name="ApacheActions"><Button Click="StartApache" Content="{DynamicResource L11}"/><Button Click="StopApache" Content="{DynamicResource L12}"/></WrapPanel>
@@ -65,6 +65,10 @@
             <WrapPanel x:Name="DownloadActions">
               <Button Click="DownloadCore" Style="{StaticResource Primary}" Content="{DynamicResource L15}"/>
               <Button Click="DownloadPhp84" Content="{DynamicResource L16}"/>
+              <Button Click="ImportPhp" Content="{DynamicResource L95}"/>
+              <Button Click="OpenPhpDownloads" Content="{DynamicResource L96}"/>
+              <Button Click="ImportNginx" Content="{DynamicResource L97}"/>
+              <Button Click="OpenNginxDownloads" Content="{DynamicResource L98}"/>
               <Button Click="ImportMariaDb" Content="{DynamicResource L17}"/>
               <Button Click="OpenMariaDbDownloads" Content="{DynamicResource L18}"/>
               <Button Click="OpenRuntimeCache" Content="{DynamicResource L19}"/>
@@ -94,13 +98,33 @@
               <TextBlock Text="{DynamicResource L36}" VerticalAlignment="Center" FontWeight="SemiBold"/>
             </DockPanel>
             <ListBox x:Name="Projects" Height="102" MouseDoubleClick="OpenProject" BorderBrush="{DynamicResource Outline}">
-              <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5,3"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,16,0"/><StackPanel><TextBlock Text="{Binding Url}" Foreground="{DynamicResource Link}"/><TextBlock Text="{Binding DomainUrl}" Foreground="{DynamicResource Link}"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate>
+              <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5,3"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,16,0"/><StackPanel><TextBlock Text="{Binding Url}" Foreground="{DynamicResource Link}"/><TextBlock Text="{Binding DomainUrl}" Foreground="{DynamicResource Link}"/><TextBlock Text="{Binding PhpLabel}" Style="{StaticResource SmallLabel}"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate>
             </ListBox>
             <TextBlock Text="{DynamicResource L37}" Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
+            <WrapPanel Margin="0,8,0,0">
+              <Button x:Name="ProjectPhpButton" Click="AssignProjectPhp" Content="{DynamicResource L99}"/>
+              <Button Click="OpenProjectTerminal" Content="{DynamicResource L100}"/>
+            </WrapPanel>
+            <TextBlock Text="{DynamicResource L101}" Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
+            <TextBlock Text="{DynamicResource L102}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel x:Name="WebServerActions" VerticalAlignment="Center">
+              <ComboBox x:Name="WebServerSelector" Width="140" Margin="0,0,8,0"><ComboBoxItem Content="Apache"/><ComboBoxItem Content="Nginx"/></ComboBox>
+              <Button Click="SaveWebServer" Content="{DynamicResource L103}"/>
+            </WrapPanel>
+            <TextBlock Text="{DynamicResource L104}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
+            <TextBlock Text="{DynamicResource L105}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel x:Name="DeveloperToolActions">
+              <Button Click="DownloadComposer" Content="{DynamicResource L106}"/>
+              <Button Click="DownloadNode" Content="{DynamicResource L107}"/>
+            </WrapPanel>
+            <TextBlock x:Name="DeveloperToolsStatus" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            <TextBlock Text="{DynamicResource L108}" Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
             <TextBlock Text="{DynamicResource L38}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <WrapPanel x:Name="SettingsActions" VerticalAlignment="Center">
               <TextBlock Text="HTTP" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="HttpInput" Width="80" Padding="6" Margin="0,0,18,0"/>

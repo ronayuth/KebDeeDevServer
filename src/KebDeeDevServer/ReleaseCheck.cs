@@ -5,7 +5,7 @@ namespace KebDeeDevServer;
 
 internal static class ReleaseCheck
 {
-    internal const string Current="0.4.0";
+    internal const string Current="0.5.0";
     internal const string ReleasesUrl="https://github.com/ronayuth/KebDeeDevServer/releases";
     internal static async Task<(Version? Latest,bool Available)> Check()
     {

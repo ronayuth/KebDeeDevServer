@@ -9,6 +9,7 @@ namespace KebDeeDevServer;
 public partial class App : Application
 {
     private Mutex? instance;
+    private Mutex? setupGuard;
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -37,11 +38,12 @@ public partial class App : Application
             MessageBox.Show("KebDee DevServer is already open in this folder.", "KebDee DevServer");
             instance.Dispose(); instance = null; Shutdown(); return;
         }
-        try { MainWindow = new MainWindow(); MainWindow.Show(); }
+        try { setupGuard=new Mutex(false,@"Local\KebDeeDevServer-SetupGuard"); MainWindow = new MainWindow(); MainWindow.Show(); }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Cannot start", MessageBoxButton.OK, MessageBoxImage.Error); Shutdown(1); }
     }
     protected override void OnExit(ExitEventArgs e)
     {
+        setupGuard?.Dispose();
         instance?.ReleaseMutex(); instance?.Dispose();
         base.OnExit(e);
     }

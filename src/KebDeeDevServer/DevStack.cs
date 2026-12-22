@@ -23,6 +23,8 @@ public sealed class DevSettings
     public int HttpsPort { get; set; } = 8443;
     public bool ThaiUi { get; set; } = false;
     public bool CheckUpdatesOnOpen { get; set; } = false;
+    public string WebServer { get; set; } = "Apache";
+    public Dictionary<string,string> ProjectPhp { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed partial class DevStack
@@ -52,11 +54,12 @@ public sealed partial class DevStack
     public DevSettings Settings { get; private set; }
     private readonly Action<string> log;
     private bool apacheReady, mysqlReady;
-    public bool ApacheOwned => Alive(apacheProcess);
+    public bool ApacheOwned => Alive(apacheProcess) || NginxOwned;
     public bool MysqlOwned => Alive(mysqlProcess);
-    public bool ApacheRunning => ApacheOwned && apacheReady;
+    public bool ApacheRunning => IsNginx ? NginxReady : Alive(apacheProcess) && apacheReady;
     public bool MysqlRunning => MysqlOwned && mysqlReady;
-    public bool ApacheInstalled => File.Exists(At("bin","apache","bin","httpd.exe"));
+    public bool ApacheRuntimeInstalled => File.Exists(At("bin","apache","bin","httpd.exe"));
+    public bool ApacheInstalled => IsNginx ? NginxInstalled : ApacheRuntimeInstalled;
     public bool MysqlInstalled => new[] {DaemonFile,ClientFile,AdminFile,DumpFile}
         .All(f=>File.Exists(Path.Combine(Mysql,"bin",f))) &&
         (!IsMariaDb || File.Exists(Path.Combine(Mysql,"bin","mariadb-install-db.exe")));
@@ -75,6 +78,8 @@ public sealed partial class DevStack
         Settings = File.Exists(SettingsPath)
             ? JsonSerializer.Deserialize<DevSettings>(File.ReadAllText(SettingsPath)) ?? throw new InvalidOperationException("Invalid settings.json")
             : new DevSettings();
+        if(Settings.WebServer is not ("Apache" or "Nginx")) throw new InvalidOperationException("Invalid web server setting.");
+        Settings.ProjectPhp = new Dictionary<string,string>(Settings.ProjectPhp ?? new(),StringComparer.OrdinalIgnoreCase);
         if(Settings.DatabaseEngine is not ("MySQL" or "MariaDB")) throw new InvalidOperationException("Invalid database engine setting.");
         Directory.CreateDirectory(Data);
         Directory.CreateDirectory(At("data",DbFolder+"-files"));
@@ -250,16 +255,16 @@ public sealed partial class DevStack
             }
         }
     }
-    private void GenerateApache()
+    private void PreparePhpIni(string php)
     {
-        string phpIni = Path.Combine(Php,"php.ini");
+        string phpIni = Path.Combine(php,"php.ini");
         if (!File.Exists(phpIni))
         {
             var extensions = new[] { "mysqli", "pdo_mysql", "mbstring", "openssl", "curl", "zip", "gd", "fileinfo", "intl" }
-                .Where(x => File.Exists(Path.Combine(Php,"ext","php_" + x + ".dll")));
+                .Where(x => File.Exists(Path.Combine(php,"ext","php_" + x + ".dll")));
             Write(phpIni, $"""
                 ; KebDee DevServer: editable PHP configuration for local development.
-                extension_dir = {Quote(Path.Combine(Php,"ext"))}
+                extension_dir = {Quote(Path.Combine(php,"ext"))}
                 display_errors = On
                 log_errors = On
                 error_log = {Quote(At("logs","php-error.log"))}
@@ -276,11 +281,15 @@ public sealed partial class DevStack
         if (ini.StartsWith("; KebDee DevServer:"))
         {
             foreach (var pair in new Dictionary<string,string> {
-                ["extension_dir"] = Path.Combine(Php,"ext"), ["error_log"] = At("logs","php-error.log"),
+                ["extension_dir"] = Path.Combine(php,"ext"), ["error_log"] = At("logs","php-error.log"),
                 ["upload_tmp_dir"] = At("tmp"), ["session.save_path"] = At("tmp") })
                 ini = Regex.Replace(ini, @"(?m)^" + Regex.Escape(pair.Key) + @"\s*=.*$", _ => pair.Key + " = " + Quote(pair.Value));
             Write(phpIni,ini);
         }
+    }
+    private void GenerateApache()
+    {
+        PreparePhpIni(Php);
         string[] mods = ["authz_core","authz_host","dir","mime","alias","log_config","rewrite"];
         foreach (string m in mods)
             if (!File.Exists(Path.Combine(Apache,"modules","mod_" + m + ".so")))
@@ -349,6 +358,7 @@ public sealed partial class DevStack
     public async Task StartApache()
     {
         if (ApacheRunning) return;
+        if(IsNginx) { await StartNginx(); return; }
         if (ApacheOwned) throw new InvalidOperationException("Apache process exists but was not confirmed ready. Stop it first.");
         if (!ApacheInstalled || !PhpInstalled) throw new InvalidOperationException("Install Apache and a PHP Thread Safe x64 package first.");
         CheckPort(Settings.HttpPort);
@@ -369,6 +379,7 @@ public sealed partial class DevStack
     }
     public async Task StopApache()
     {
+        if(IsNginx || NginxOwned) { await StopNginx(); return; }
         if (!ApacheOwned) { apacheReady = false; return; }
         var p = apacheProcess!;
         // Windows console Apache has a controller + workers. Terminate only our process tree.
