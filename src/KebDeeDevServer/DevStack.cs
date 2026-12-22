@@ -368,7 +368,20 @@ public sealed class DevStack
         string partial=file+".partial";
         try
         {
-            var result=await Run(executable,Mysql,DbArgs("--all-databases","--single-transaction","--quick","--routines","--events","--triggers","--no-tablespaces","--result-file="+partial),600);
+            var args = DbArgs(
+    "--all-databases",
+    "--single-transaction",
+    "--quick",
+    "--routines",
+    "--events",
+    "--triggers",
+    "--no-tablespaces",
+    "--result-file=" + partial
+)
+.Where(x => !x.StartsWith("--connect-timeout="))
+.ToArray();
+
+var result = await Run(executable, Mysql, args, 600);
             if (result.Code!=0 || !File.Exists(partial) || new FileInfo(partial).Length==0)
                 throw new InvalidOperationException("mysqldump failed. " + result.Output);
             File.Move(partial,file);
