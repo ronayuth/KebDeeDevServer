@@ -33,6 +33,12 @@ public partial class MainWindow : Window
         RootLabel.Text = stack.Root;
         HttpInput.Text = stack.Settings.HttpPort.ToString();
         DbInput.Text = stack.Settings.DbPort.ToString();
+        EngineSelector.SelectedIndex=stack.IsMariaDb?1:0;
+        HttpsCheck.IsChecked=stack.Settings.EnableHttps;
+        HttpsPortInput.Text=stack.Settings.HttpsPort.ToString();
+        ThaiUiCheck.IsChecked=stack.Settings.ThaiUi;
+        UpdateAutoCheck.IsChecked=stack.Settings.CheckUpdatesOnOpen;
+        UiText.Apply(stack.Settings.ThaiUi);
         ReloadPhp();
         RefreshProjectList();
         ready = true;
@@ -61,14 +67,15 @@ public partial class MainWindow : Window
     }
     private void UpdateStatus()
     {
+        EngineTitle.Text=stack.DatabaseName;
         SetStatus(ApacheStatus, stack.ApacheRunning, stack.ApacheOwned, stack.ApacheInstalled);
         SetStatus(MysqlStatus, stack.MysqlRunning, stack.MysqlOwned, stack.MysqlInstalled);
-        PhpStatus.Text = stack.PhpInstalled ? "● Ready" : "● Not installed";
+        PhpStatus.Text = UiText.T(stack.PhpInstalled ? "● Ready" : "● Not installed");
         PhpStatus.SetResourceReference(TextBlock.ForegroundProperty, stack.PhpInstalled ? "StatusOk" : "StatusWarn");
-        ApachePort.Text = $"127.0.0.1 : {stack.Settings.HttpPort}";
+        ApachePort.Text = $"127.0.0.1 : {stack.Settings.HttpPort}"+(stack.Settings.EnableHttps?$" / HTTPS {stack.Settings.HttpsPort}":"");
         MysqlPort.Text = $"127.0.0.1 : {stack.Settings.DbPort}";
-        Overview.Text = $"{(stack.ApacheRunning ? 1 : 0) + (stack.MysqlRunning ? 1 : 0)} of 2 services running • " +
-            (stack.ApacheInstalled && stack.MysqlInstalled && stack.PhpInstalled ? "Core components found" : "Setup required");
+        Overview.Text = $"{(stack.ApacheRunning ? 1 : 0) + (stack.MysqlRunning ? 1 : 0)}"+UiText.T(" of 2 services running • ") +
+            (stack.ApacheInstalled && stack.MysqlInstalled && stack.PhpInstalled ? UiText.T("Core components found") : UiText.T("Setup required"));
         GlobalActions.IsEnabled = ApacheActions.IsEnabled = MysqlActions.IsEnabled = !busy;
         SettingsActions.IsEnabled = !busy && !stack.ApacheOwned && !stack.MysqlOwned;
         PhpVersions.IsEnabled = !busy && !stack.ApacheOwned;
@@ -77,13 +84,17 @@ public partial class MainWindow : Window
         StartupActions.IsEnabled = !busy;
         DomainActions.IsEnabled = !busy && !stack.ApacheOwned;
         AppearanceActions.IsEnabled = !busy;
+        EngineActions.IsEnabled = !busy && !stack.ApacheOwned && !stack.MysqlOwned;
+        HttpsActions.IsEnabled = !busy && !stack.ApacheOwned;
+        RestoreActions.IsEnabled = !busy && stack.MysqlRunning;
+        LanguageActions.IsEnabled = !busy;
         if (trayStart is not null) trayStart.Enabled = !busy;
         if (trayStop is not null) trayStop.Enabled = !busy;
     }
     private static Brush BrushFor(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     private static void SetStatus(TextBlock block, bool running, bool owned, bool installed)
     {
-        block.Text = running ? "● Running" : owned ? "● Check logs" : installed ? "● Stopped" : "● Not installed";
+        block.Text = UiText.T(running ? "● Running" : owned ? "● Check logs" : installed ? "● Stopped" : "● Not installed");
         block.SetResourceReference(TextBlock.ForegroundProperty, running ? "StatusOk" : owned || !installed ? "StatusWarn" : "StatusIdle");
     }
     private async Task Perform(Func<Task> action)
@@ -146,11 +157,144 @@ public partial class MainWindow : Window
         var packages = new List<RuntimePackage>();
         if (!stack.ApacheInstalled) packages.Add(RuntimeInstaller.Apache);
         if (!stack.PhpInstalled) packages.Add(RuntimeInstaller.Php83);
-        if (!stack.MysqlInstalled) packages.Add(RuntimeInstaller.MySql);
+        if (!stack.MysqlInstalled)
+        {
+            if(stack.IsMariaDb) { MessageBox.Show("Import the verified MariaDB Windows x64 ZIP first."); return; }
+            packages.Add(RuntimeInstaller.MySql);
+        }
         if (!stack.PmaInstalled) packages.Add(RuntimeInstaller.PhpMyAdmin);
         if (packages.Count==0) { DownloadMessage.Text="All core components are installed."; return; }
         await DownloadPackages(packages.ToArray());
     }
+    private string? AskText(string title,string prompt,string initial="")
+    {
+        var field=new TextBox{Text=initial,Padding=new Thickness(8),Margin=new Thickness(0,10,0,12)};
+        var button=new Button{Content=UiText.T("OK"),IsDefault=true,HorizontalAlignment=HorizontalAlignment.Right};
+        var panel=new StackPanel{Margin=new Thickness(20)};
+        panel.Children.Add(new TextBlock{Text=prompt});
+        panel.Children.Add(field); panel.Children.Add(button);
+        var dialog=new Window{Owner=this,Title=title,Width=470,SizeToContent=SizeToContent.Height,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,
+            Background=(Brush)Application.Current.Resources["Page"],Content=panel};
+        button.Click+=(_,_)=>dialog.DialogResult=true;
+        field.Loaded+=(_,_)=>{field.Focus();field.SelectAll();};
+        return dialog.ShowDialog()==true?field.Text.Trim():null;
+    }
+    private void OpenMariaDbDownloads(object sender,RoutedEventArgs e)=>Guard(()=>Process.Start(
+        new ProcessStartInfo("https://mariadb.org/download/"){UseShellExecute=true}));
+    private async void ImportMariaDb(object sender,RoutedEventArgs e)
+    {
+        if(busy||stack.ApacheOwned||stack.MysqlOwned)return;
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="MariaDB ZIP (*.zip)|*.zip",CheckFileExists=true};
+        if(picker.ShowDialog(this)!=true)return;
+        var digest=AskText("Verify MariaDB","Paste the SHA256 published for this official MariaDB Windows x64 ZIP. Do not use a hash calculated from the unverified file.");
+        if(digest is null)return;
+        await Perform(async()=>
+        {
+            using var cts=new CancellationTokenSource();
+            downloadCancellation=cts; CancelDownloadButton.IsEnabled=true;
+            try
+            {
+                var progress=new Progress<InstallProgress>(p=>{DownloadMessage.Text=p.Text;DownloadProgressBar.IsIndeterminate=p.Percent is null;DownloadProgressBar.Value=p.Percent??0;});
+                await new RuntimeInstaller(stack.Root,progress).ImportMariaDbAsync(picker.FileName,digest,cts.Token);
+                Log("MariaDB installed. Choose it in Database engine.");
+            }
+            catch(OperationCanceledException) { Log("MariaDB import cancelled."); DownloadMessage.Text="Import cancelled."; }
+            finally { downloadCancellation=null; DownloadProgressBar.IsIndeterminate=false; }
+        });
+    }
+    private async void SaveEngine(object sender,RoutedEventArgs e)=>await Perform(()=>
+    {
+        string engine=EngineSelector.SelectedIndex==1?"MariaDB":"MySQL";
+        try { stack.ChangeEngine(engine); Log("Selected "+engine+". Start services to use it."); }
+        finally { EngineSelector.SelectedIndex=stack.IsMariaDb?1:0; }
+        return Task.CompletedTask;
+    });
+    private async void SaveHttps(object sender,RoutedEventArgs e)=>await Perform(()=>
+    {
+        try
+        {
+            if(!int.TryParse(HttpsPortInput.Text,out int port)) throw new ArgumentException("Enter a numeric HTTPS port.");
+            stack.ChangeHttps(HttpsCheck.IsChecked==true,port);
+            Log("HTTPS settings saved. Start Apache to apply.");
+        }
+        finally { HttpsCheck.IsChecked=stack.Settings.EnableHttps; HttpsPortInput.Text=stack.Settings.HttpsPort.ToString(); }
+        return Task.CompletedTask;
+    });
+    private async void GenerateCertificate(object sender,RoutedEventArgs e)
+    {
+        if(busy||stack.ApacheOwned)return;
+        if(MessageBox.Show("Generate a new local self-signed certificate? This replaces the previous KebDee certificate and key. No Windows trust settings will be changed.",
+            "Local HTTPS",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        await Perform(async()=>
+        {
+            var hash=await Task.Run(()=>LocalTls.Generate(stack));
+            Log("Certificate generated. SHA256 fingerprint: "+hash);
+            MessageBox.Show("Certificate created in etc/tls. It is not automatically trusted by browsers. Keep the private key secret. SHA256: "+hash,"Local HTTPS");
+        });
+    }
+    private void OpenCertificates(object sender,RoutedEventArgs e)=>Guard(()=>
+    {
+        Directory.CreateDirectory(LocalTls.Folder(stack));OpenFolder(LocalTls.Folder(stack));
+    });
+    private void OpenHttpsHome(object sender,RoutedEventArgs e)=>Guard(()=>
+    {
+        if(!stack.Settings.EnableHttps)throw new InvalidOperationException("Enable HTTPS and start Apache first.");
+        OpenUrl(stack.HttpsUrl("localhost"));
+    });
+    private void OpenHttpsProject(object sender,RoutedEventArgs e)=>Guard(()=>
+    {
+        if(!stack.Settings.EnableHttps || Projects.SelectedItem is not Project project || project.DomainHost is null ||
+            !stack.HasConfiguredDomain(project.DomainHost) || !DomainHosts.IsLoopbackMapped(project.DomainHost))
+            throw new InvalidOperationException("Enable HTTPS, sync local domains, start Apache and select a .test project.");
+        OpenUrl(stack.HttpsUrl(project.DomainHost));
+    });
+    private async void BackupProject(object sender,RoutedEventArgs e)
+    {
+        if(busy||!stack.MysqlRunning)return;
+        string? name=AskText("Backup one database","Database name (ASCII letters/numbers/underscores). Exports tables and rows; triggers, events and routines are not included.");
+        if(name is null)return;
+        await Perform(async()=>{string file=await stack.BackupProjectDatabase(name);Log("Backup created: "+Path.GetFileName(file));MessageBox.Show(file,"SQL backup");});
+    }
+    private async void RestoreProject(object sender,RoutedEventArgs e)
+    {
+        if(busy||!stack.MysqlRunning)return;
+        var picker=new Microsoft.Win32.OpenFileDialog{Filter="SQL backup (*.sql)|*.sql",CheckFileExists=true};
+        if(picker.ShowDialog(this)!=true)return;
+        string? name=AskText("Restore into new database","Enter an unused database name (letters/numbers only). Use a trusted single-database table/row dump, not an all-databases backup.");
+        if(name is null)return;
+        if(MessageBox.Show($"Import {Path.GetFileName(picker.FileName)} into NEW database '{name}'? An incomplete new database may remain if import fails.", "Restore SQL",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        await Perform(async()=>{await stack.RestoreNewDatabase(picker.FileName,name);Log("Restore completed: "+name);MessageBox.Show("Restore completed: "+name);});
+    }
+    private async void SaveLanguage(object sender,RoutedEventArgs e)=>await Perform(()=>
+    {
+        bool oldThai=stack.Settings.ThaiUi,oldUpdates=stack.Settings.CheckUpdatesOnOpen;
+        stack.Settings.ThaiUi=ThaiUiCheck.IsChecked==true;
+        stack.Settings.CheckUpdatesOnOpen=UpdateAutoCheck.IsChecked==true;
+        try { stack.SaveSettings(); }
+        catch { stack.Settings.ThaiUi=oldThai;stack.Settings.CheckUpdatesOnOpen=oldUpdates;ThaiUiCheck.IsChecked=oldThai;UpdateAutoCheck.IsChecked=oldUpdates;throw; }
+        UiText.Apply(stack.Settings.ThaiUi);
+        return Task.CompletedTask;
+    });
+    private bool releaseCheckBusy;
+    private async Task CheckReleaseAsync(bool manual)
+    {
+        if(releaseCheckBusy)return;
+        releaseCheckBusy=true;
+        try
+        {
+            ReleaseStatus.Text=UiText.T("Checking for releases…");
+            var result=await ReleaseCheck.Check();
+            ReleaseStatus.Text=result.Latest is null?UiText.T("No published stable GitHub release found."):
+                result.Available?UiText.T("New release: ")+result.Latest:UiText.T("Current version is up to date.");
+            if(manual&&result.Available&&MessageBox.Show(ReleaseStatus.Text+"\nOpen GitHub Releases?","KebDee DevServer",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+                Process.Start(new ProcessStartInfo(ReleaseCheck.ReleasesUrl){UseShellExecute=true});
+        }
+        catch(Exception ex){ReleaseStatus.Text=UiText.T("Update check failed. ")+ex.Message;}
+        finally{releaseCheckBusy=false;}
+    }
+    private async void CheckUpdates(object sender,RoutedEventArgs e)=>await CheckReleaseAsync(true);
+    private void OpenReleases(object sender,RoutedEventArgs e)=>Guard(()=>Process.Start(new ProcessStartInfo(ReleaseCheck.ReleasesUrl){UseShellExecute=true}));
     private async void DownloadPhp84(object sender,RoutedEventArgs e) => await DownloadPackages([RuntimeInstaller.Php84]);
     private void CancelDownload(object sender,RoutedEventArgs e) => downloadCancellation?.Cancel();
     private void OpenRuntimeCache(object sender,RoutedEventArgs e) => Guard(() =>
@@ -162,7 +306,7 @@ public partial class MainWindow : Window
     private async void BackupDatabase(object sender,RoutedEventArgs e)
     {
         if (busy) return;
-        if (!stack.MysqlRunning) { MessageBox.Show("Start MySQL first."); return; }
+        if (!stack.MysqlRunning) { MessageBox.Show("Start "+stack.DatabaseName+" first."); return; }
         if (MessageBox.Show("Create an SQL dump of all databases in the private backup folder? Keep it out of shared and synced folders.",
             "Database backup",MessageBoxButton.YesNo,MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         await Perform(async () =>
@@ -247,6 +391,7 @@ public partial class MainWindow : Window
         if (initialStartupHandled) return;
         initialStartupHandled = true;
         ContentRendered -= OnInitialContentRendered;
+        if(stack.Settings.CheckUpdatesOnOpen) _ = CheckReleaseAsync(false);
         if (!stack.Settings.AutoStartServices) return;
         if (!stack.ApacheInstalled || !stack.MysqlInstalled || !stack.PhpInstalled)
         {
@@ -263,6 +408,8 @@ public partial class MainWindow : Window
             throw new InvalidOperationException("Install Apache, MySQL and PHP first.");
         if (!stack.ApacheOwned && !DevStack.PortAvailable(stack.Settings.HttpPort))
             throw new InvalidOperationException("HTTP port is occupied. Choose a different port.");
+        if(!stack.ApacheOwned && stack.Settings.EnableHttps && !DevStack.PortAvailable(stack.Settings.HttpsPort))
+            throw new InvalidOperationException("HTTPS port is occupied. Choose a different port.");
         if (!stack.MysqlOwned && !DevStack.PortAvailable(stack.Settings.DbPort))
             throw new InvalidOperationException("MySQL port is occupied. Choose a different port.");
         await stack.StartMysql();
@@ -468,7 +615,7 @@ public partial class MainWindow : Window
     private void OpenPma(object sender,RoutedEventArgs e) => Guard(() =>
     {
         if (!stack.PmaInstalled) throw new InvalidOperationException("Install phpMyAdmin first.");
-        if (!stack.MysqlRunning) throw new InvalidOperationException("Start MySQL first.");
+        if (!stack.MysqlRunning) throw new InvalidOperationException("Start "+stack.DatabaseName+" first.");
         OpenUrl(LocalUrl + "phpmyadmin/");
     });
     private void OpenWww(object sender,RoutedEventArgs e) => Guard(() => OpenFolder(stack.Www));
@@ -482,7 +629,7 @@ public partial class MainWindow : Window
     });
     private void CopyPassword(object sender,RoutedEventArgs e) => Guard(() =>
     {
-        if (!stack.MysqlRunning) throw new InvalidOperationException("Start MySQL successfully first.");
+        if (!stack.MysqlRunning) throw new InvalidOperationException("Start "+stack.DatabaseName+" successfully first.");
         Clipboard.SetText(stack.GetPassword());
         Log("Root password copied to clipboard. Clear it after use.");
     });

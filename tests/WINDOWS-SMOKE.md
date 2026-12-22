@@ -48,3 +48,12 @@ Only publish a stable binary after these checks pass. If any fails, log the exac
 - Disable Local domains, sync, restart Apache; managed block disappears, localhost works.
 - Toggle dark mode; check dashboard, inputs, status colors, project selection and reopen. Native controls may retain Windows theme.
 - Enable tray, minimize; confirm services remain running. Restore via icon, exercise tray Start/Stop, then Exit; confirm graceful shutdown. Disable tray, minimize normally. Restart and verify preferences.
+
+## v0.4.0 preview checks
+Run in a **disposable** copy first, never the production development folder.
+- Build and open the EXE; existing v0.3.0 settings, data/mysql, MySQL credentials and mysqldump backup continue working. New options default off.
+- Verify Local HTTPS enable fails if no certificate generated; generate certificate, inspect SAN/expiration/fingerprint, enable and start Apache. Verify HTTP still responds and TLS handshake on localhost and test domains using certificate verification against the generated certificate. Confirm Windows trust store unchanged. Unknown host denied; both HTTP and HTTPS listen only on loopback. Port conflicts rejected. Turn HTTPS off, stop/restart, verify port closes. Add/remove domain and verify certificate regeneration required.
+- Verify MariaDB import refuses wrong SHA256 or missing required files; import official verified Windows x64 ZIP. Stop both servers and select MariaDB; ensure data/mariadb and credentials separate, no MySQL data touched. Start, authenticate, create disposable table, backup, stop gracefully. Switch to MySQL and verify original sample row/password; switch back and verify MariaDB sample row. Test phpMyAdmin and terminal against each engine.
+- Export one simple test schema containing tables and rows (no views/triggers/events/routines); restore to new alphanumeric name. Compare row counts and values, confirm temporary restore accounts removed. Try restoring to an existing database, SQL containing USE another database and DROP/UPDATE existing database; verify original sample data unchanged and failed new database remains for inspection. Do not try an untrusted dump on a real system.
+- Toggle Thai/English, restart, verify dashboard, buttons, status and dark theme. Dialogs/log/tray may remain English. Verify Auto Start and tray still run selected database.
+- Check for updates in repository with no stable release, with matching version and with newer release; handle network failure without terminating launcher. Confirm no executable downloads or replacement.

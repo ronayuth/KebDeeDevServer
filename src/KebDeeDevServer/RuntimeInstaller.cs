@@ -59,7 +59,7 @@ internal sealed class RuntimeInstaller
         Directory.CreateDirectory(cache);
         using var handler = new HttpClientHandler { AllowAutoRedirect = false };
         using var http = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("KebDeeDevServer/0.2");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("KebDeeDevServer/0.4");
         foreach (var p in packages)
         {
             token.ThrowIfCancellationRequested();
@@ -151,6 +151,29 @@ internal sealed class RuntimeInstaller
             return response;
         }
         throw new IOException("Too many download redirects.");
+    }
+
+    internal async Task ImportMariaDbAsync(string archive,string digest,CancellationToken token)
+    {
+        if(!System.Text.RegularExpressions.Regex.IsMatch(digest,@"^[a-fA-F0-9]{64}\z"))
+            throw new ArgumentException("Enter the SHA256 published by the MariaDB distributor.");
+        var package = new RuntimePackage("MariaDB x64 ZIP","bin/mariadb",Path.GetFileName(archive),"","SHA256",digest,
+            "mariadbd.exe",true,["bin/mariadbd.exe","bin/mariadb.exe","bin/mariadb-admin.exe","bin/mariadb-dump.exe","bin/mariadb-install-db.exe"]);
+        if(Directory.Exists(Target(package))) throw new IOException("MariaDB runtime already exists. It was not overwritten.");
+        Directory.CreateDirectory(cache);
+        string copy=Path.Combine(cache,"mariadb-import-"+Guid.NewGuid().ToString("N")+".zip");
+        try
+        {
+            progress.Report(new("Verifying MariaDB ZIP…",null));
+            await using(var input=File.OpenRead(archive))
+            await using(var output=new FileStream(copy,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                await input.CopyToAsync(output,token);
+            if(!await HashMatches(copy,package,token)) throw new IOException("SHA256 does not match the published digest.");
+            progress.Report(new("Extracting MariaDB ZIP…",null));
+            await Task.Run(()=>Extract(package,copy,Target(package),token),token);
+            progress.Report(new("MariaDB installed.",100));
+        }
+        finally { if(File.Exists(copy)) File.Delete(copy); }
     }
 
     private static void Extract(RuntimePackage p,string archive,string dest,CancellationToken token)

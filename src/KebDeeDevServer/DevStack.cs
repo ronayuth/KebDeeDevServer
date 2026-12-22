@@ -18,23 +18,35 @@ public sealed class DevSettings
     public bool EnableVirtualHosts { get; set; } = false;
     public bool DarkMode { get; set; } = false;
     public bool MinimizeToTray { get; set; } = false;
+    public string DatabaseEngine { get; set; } = "MySQL";
+    public bool EnableHttps { get; set; } = false;
+    public int HttpsPort { get; set; } = 8443;
+    public bool ThaiUi { get; set; } = false;
+    public bool CheckUpdatesOnOpen { get; set; } = false;
 }
 
-public sealed class DevStack
+public sealed partial class DevStack
 {
     public string Root { get; }
     public string Www => At("www");
     public string Etc => At("etc");
     public string Logs => At("logs");
     public string Apache => At("bin", "apache");
-    public string Mysql => At("bin", "mysql");
+    public bool IsMariaDb => Settings.DatabaseEngine == "MariaDB";
+    public string DatabaseName => IsMariaDb ? "MariaDB" : "MySQL";
+    private string DbFolder => IsMariaDb ? "mariadb" : "mysql";
+    public string Mysql => At("bin", DbFolder);
+    private string DaemonFile => IsMariaDb ? "mariadbd.exe" : "mysqld.exe";
+    private string ClientFile => IsMariaDb ? "mariadb.exe" : "mysql.exe";
+    private string AdminFile => IsMariaDb ? "mariadb-admin.exe" : "mysqladmin.exe";
+    private string DumpFile => IsMariaDb ? "mariadb-dump.exe" : "mysqldump.exe";
     public string Pma => At("tools", "phpmyadmin");
-    public string Data => At("data", "mysql");
+    public string Data => At("data", DbFolder);
     public string Php => At("bin", "php", Settings.PhpVersion);
     private string SettingsPath => At("etc", "settings.json");
-    private string DbOptions => At("etc", "mysql-client.cnf");
-    private string DbInit => At("etc", "mysql-first-run.sql");
-    private string DbConfig => At("etc", "my.ini");
+    private string DbOptions => At("etc", DbFolder+"-client.cnf");
+    private string DbInit => At("etc", DbFolder+"-first-run.sql");
+    private string DbConfig => At("etc", IsMariaDb ? "mariadb.ini" : "my.ini");
     private string ApacheConfig => At("etc", "httpd.conf");
     private Process? apacheProcess, mysqlProcess;
     public DevSettings Settings { get; private set; }
@@ -45,8 +57,9 @@ public sealed class DevStack
     public bool ApacheRunning => ApacheOwned && apacheReady;
     public bool MysqlRunning => MysqlOwned && mysqlReady;
     public bool ApacheInstalled => File.Exists(At("bin","apache","bin","httpd.exe"));
-    public bool MysqlInstalled => File.Exists(At("bin","mysql","bin","mysqld.exe")) &&
-        File.Exists(At("bin","mysql","bin","mysql.exe")) && File.Exists(At("bin","mysql","bin","mysqladmin.exe"));
+    public bool MysqlInstalled => new[] {DaemonFile,ClientFile,AdminFile,DumpFile}
+        .All(f=>File.Exists(Path.Combine(Mysql,"bin",f))) &&
+        (!IsMariaDb || File.Exists(Path.Combine(Mysql,"bin","mariadb-install-db.exe")));
     public bool PmaInstalled => File.Exists(Path.Combine(Pma,"index.php"));
     public bool PhpInstalled => PhpVersions().Contains(Settings.PhpVersion, StringComparer.OrdinalIgnoreCase);
     private static readonly UTF8Encoding Utf8 = new(false);
@@ -57,12 +70,16 @@ public sealed class DevStack
         if (Root.Contains('"') || Root.Contains('\n') || Root.Contains('\r') || Root.Contains('%') || Root.Contains("${"))
             throw new InvalidOperationException("Please use a normal local folder path (for example C:\\Dev\\KebDeeDevServer).");
         log = logger;
-        foreach (string dir in new[] { Www, Etc, Logs, Data, At("data","mysql-files"), At("bin","php"), At("tools"), At("tmp") })
+        foreach (string dir in new[] { Www, Etc, Logs, At("bin","php"), At("tools"), At("tmp") })
             Directory.CreateDirectory(dir);
         Settings = File.Exists(SettingsPath)
             ? JsonSerializer.Deserialize<DevSettings>(File.ReadAllText(SettingsPath)) ?? throw new InvalidOperationException("Invalid settings.json")
             : new DevSettings();
+        if(Settings.DatabaseEngine is not ("MySQL" or "MariaDB")) throw new InvalidOperationException("Invalid database engine setting.");
+        Directory.CreateDirectory(Data);
+        Directory.CreateDirectory(At("data",DbFolder+"-files"));
         ValidatePorts(Settings.HttpPort, Settings.DbPort);
+        if (Settings.EnableHttps) ValidateHttpsPort(Settings.HttpsPort,Settings.HttpPort,Settings.DbPort);
         if (!PhpInstalled) Settings.PhpVersion = PhpVersions().FirstOrDefault() ?? "";
         SaveSettings();
         string custom = At("etc","apache-extra.conf");
@@ -108,8 +125,34 @@ public sealed class DevStack
     public void ChangePorts(int http, int db)
     {
         if (ApacheOwned || MysqlOwned) throw new InvalidOperationException("Stop both services before changing ports.");
-        ValidatePorts(http,db); Settings.HttpPort = http; Settings.DbPort = db; SaveSettings();
+        ValidatePorts(http,db);
+        if(Settings.EnableHttps) ValidateHttpsPort(Settings.HttpsPort,http,db);
+        Settings.HttpPort = http; Settings.DbPort = db; SaveSettings();
     }
+    public void ChangeEngine(string engine)
+    {
+        if(ApacheOwned || MysqlOwned) throw new InvalidOperationException("Stop both services before switching database engines.");
+        if(engine is not ("MySQL" or "MariaDB")) throw new ArgumentException("Invalid engine.");
+        string old=Settings.DatabaseEngine;
+        Settings.DatabaseEngine=engine;
+        try { Directory.CreateDirectory(Data); Directory.CreateDirectory(At("data",DbFolder+"-files")); SaveSettings(); }
+        catch { Settings.DatabaseEngine=old; throw; }
+    }
+    public static void ValidateHttpsPort(int https,int http,int db)
+    {
+        if(https<1 || https>65535 || https==http || https==db)
+            throw new ArgumentException("Choose a different HTTPS port between 1 and 65535.");
+    }
+    public void ChangeHttps(bool enabled,int port)
+    {
+        if(ApacheOwned) throw new InvalidOperationException("Stop Apache before changing HTTPS.");
+        ValidateHttpsPort(port,Settings.HttpPort,Settings.DbPort);
+        bool old=Settings.EnableHttps; int oldPort=Settings.HttpsPort;
+        Settings.EnableHttps=enabled; Settings.HttpsPort=port;
+        try { if(enabled) LocalTls.Validate(this); SaveSettings(); }
+        catch { Settings.EnableHttps=old; Settings.HttpsPort=oldPort; throw; }
+    }
+    public string HttpsUrl(string host) => $"https://{host}{(Settings.HttpsPort==443?"":":"+Settings.HttpsPort)}/";
     public void ChangePhp(string version)
     {
         if (ApacheOwned) throw new InvalidOperationException("Stop Apache before switching PHP.");
@@ -176,26 +219,35 @@ public sealed class DevStack
     private void WriteVirtualHosts(StringBuilder conf)
     {
         configuredDomains.Clear();
-        if (!Settings.EnableVirtualHosts) return;
-        var domains = ProjectDomains();
-        if (domains.Length > 200) throw new InvalidOperationException("At most 200 .test domains are supported.");
-        // First vhost is the default; unknown Host values remain denied.
-        conf.AppendLine($"<VirtualHost 127.0.0.1:{Settings.HttpPort}>");
-        conf.AppendLine("ServerName 127.0.0.1");
-        conf.AppendLine("ServerAlias localhost");
-        conf.AppendLine($"DocumentRoot {Quote(Www)}");
-        conf.AppendLine("RewriteEngine On\nRewriteCond %{HTTP_HOST} !^(127\\.0\\.0\\.1|localhost)(:[0-9]+)?$ [NC]\nRewriteRule ^ - [F]");
-        conf.AppendLine("</VirtualHost>");
-        foreach (var domain in domains)
+        var domains=Settings.EnableVirtualHosts ? ProjectDomains() : Array.Empty<LocalProjectDomain>();
+        if(domains.Length>200) throw new InvalidOperationException("At most 200 .test domains are supported.");
+        void Site(int port,string host,string dir,bool tls,bool home)
         {
-            conf.AppendLine($"<VirtualHost 127.0.0.1:{Settings.HttpPort}>");
-            conf.AppendLine($"ServerName {domain.Host}");
-            conf.AppendLine($"DocumentRoot {Quote(domain.Directory)}");
+            conf.AppendLine($"<VirtualHost 127.0.0.1:{port}>");
+            conf.AppendLine($"ServerName {host}");
+            if(home) conf.AppendLine("ServerAlias localhost");
+            conf.AppendLine($"DocumentRoot {Quote(dir)}");
+            if(tls)
+            {
+                conf.AppendLine("SSLEngine on\nSSLProtocol -all +TLSv1.2 +TLSv1.3");
+                conf.AppendLine($"SSLCertificateFile {Quote(Path.Combine(LocalTls.Folder(this),LocalTls.Certificate))}");
+                conf.AppendLine($"SSLCertificateKeyFile {Quote(Path.Combine(LocalTls.Folder(this),LocalTls.PrivateKey))}");
+            }
+            string allowed=home?@"(127\.0\.0\.1|localhost)":Regex.Escape(host);
             conf.AppendLine("RewriteEngine On");
-            conf.AppendLine($"RewriteCond %{{HTTP_HOST}} !^{Regex.Escape(domain.Host)}(:[0-9]+)?$ [NC]");
-            conf.AppendLine("RewriteRule ^ - [F]");
-            conf.AppendLine("</VirtualHost>");
-            configuredDomains.Add(domain.Host);
+            conf.AppendLine($"RewriteCond %{{HTTP_HOST}} !^{allowed}(:[0-9]+)?$ [NC]");
+            conf.AppendLine("RewriteRule ^ - [F]\n</VirtualHost>");
+        }
+        foreach(bool tls in Settings.EnableHttps ? new[]{false,true}:new[]{false})
+        {
+            if(!tls && !Settings.EnableVirtualHosts && !Settings.EnableHttps) continue;
+            int port=tls?Settings.HttpsPort:Settings.HttpPort;
+            Site(port,"127.0.0.1",Www,tls,true);
+            foreach(var domain in domains)
+            {
+                Site(port,domain.Host,domain.Directory,tls,false);
+                configuredDomains.Add(domain.Host);
+            }
         }
     }
     private void GenerateApache()
@@ -237,6 +289,13 @@ public sealed class DevStack
         conf.AppendLine($"ServerRoot {Quote(Apache)}");
         conf.AppendLine($"Listen 127.0.0.1:{Settings.HttpPort}");
         conf.AppendLine($"ServerName 127.0.0.1:{Settings.HttpPort}");
+        if(Settings.EnableHttps)
+        {
+            LocalTls.Validate(this);
+            if(!File.Exists(Path.Combine(Apache,"modules","mod_ssl.so"))) throw new FileNotFoundException("Apache mod_ssl is missing.");
+            conf.AppendLine($"Listen 127.0.0.1:{Settings.HttpsPort} https");
+            conf.AppendLine("LoadModule ssl_module modules/mod_ssl.so");
+        }
         foreach (string m in mods) conf.AppendLine($"LoadModule {m}_module modules/mod_{m}.so");
         foreach (string m in new[] { "headers","env","setenvif","autoindex","negotiation","filter","deflate" })
             if (File.Exists(Path.Combine(Apache,"modules","mod_" + m + ".so")))
@@ -249,7 +308,7 @@ public sealed class DevStack
         conf.AppendLine($"<Directory {Quote(Www)}>\nOptions FollowSymLinks\nAllowOverride All\nRequire local\n</Directory>");
         conf.AppendLine("DirectoryIndex index.php index.html");
         conf.AppendLine("ServerTokens Prod\nServerSignature Off\nTraceEnable Off");
-        if (!Settings.EnableVirtualHosts)
+        if (!Settings.EnableVirtualHosts && !Settings.EnableHttps)
             conf.AppendLine("RewriteEngine On\nRewriteCond %{HTTP_HOST} !^(127\\.0\\.0\\.1|localhost)(:[0-9]+)?$ [NC]\nRewriteRule ^ - [F]");
         conf.AppendLine("<FilesMatch \"(?i)^(\\.ht|\\.env|\\.git)\">\nRequire all denied\n</FilesMatch>");
         conf.AppendLine($"TypesConfig {Quote(Path.Combine(Apache,"conf","mime.types"))}");
@@ -293,6 +352,7 @@ public sealed class DevStack
         if (ApacheOwned) throw new InvalidOperationException("Apache process exists but was not confirmed ready. Stop it first.");
         if (!ApacheInstalled || !PhpInstalled) throw new InvalidOperationException("Install Apache and a PHP Thread Safe x64 package first.");
         CheckPort(Settings.HttpPort);
+        if(Settings.EnableHttps) CheckPort(Settings.HttpsPort);
         GenerateApache();
         string httpd = Path.Combine(Apache,"bin","httpd.exe");
         var check = await Run(httpd,Apache,["-d",Apache,"-f",ApacheConfig,"-t"],20,true);
@@ -303,7 +363,7 @@ public sealed class DevStack
         {
             await Task.Delay(250);
             if (!ApacheOwned) break;
-            if (await CanConnect(Settings.HttpPort)) { apacheReady = true; log($"Apache listening on 127.0.0.1:{Settings.HttpPort}."); return; }
+            if (await CanConnect(Settings.HttpPort) && (!Settings.EnableHttps || await CanConnect(Settings.HttpsPort))) { apacheReady = true; log($"Apache listening on 127.0.0.1:{Settings.HttpPort}."); return; }
         }
         throw new InvalidOperationException("Apache did not become ready. Check logs/apache-error.log; stop it before retrying.");
     }
@@ -321,24 +381,25 @@ public sealed class DevStack
 
     private void GenerateMysql()
     {
-        Write(DbConfig, $"""
+        Write(DbConfig, $$"""
             # Generated by KebDee DevServer. Database files are never removed by the launcher.
             [mysqld]
-            basedir={Quote(Mysql)}
-            datadir={Quote(Data)}
-            port={Settings.DbPort}
+            basedir={{Quote(Mysql)}}
+            datadir={{Quote(Data)}}
+            port={{Settings.DbPort}}
             bind-address=127.0.0.1
-            mysqlx=OFF
+            {{(IsMariaDb ? "" : "mysqlx=OFF")}}
             local-infile=OFF
-            secure-file-priv={Quote(At("data","mysql-files"))}
-            log-error={Quote(At("logs","mysql-error.log"))}
+            secure-file-priv={{Quote(At("data",DbFolder+"-files"))}}
+            log-error={{Quote(At("logs",DbFolder+"-error.log"))}}
             """);
     }
-    private void MakeCredentials()
+    private string MakeCredentials()
     {
         string password = "Kd!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(20)) + "a9";
         Write(DbOptions, $"[client]\nuser=root\npassword=\"{password}\"\nhost=127.0.0.1\nprotocol=TCP\n");
-        Write(DbInit, $"ALTER USER 'root'@'localhost' IDENTIFIED BY '{password}';\n");
+        if(!IsMariaDb) Write(DbInit, $"ALTER USER 'root'@'localhost' IDENTIFIED BY '{password}';\n");
+        return password;
     }
     public string GetPassword()
     {
@@ -354,18 +415,21 @@ public sealed class DevStack
     {
         if (MysqlRunning) return;
         if (MysqlOwned) throw new InvalidOperationException("MySQL process exists but was not confirmed ready. Stop it first.");
-        if (!MysqlInstalled) throw new InvalidOperationException("Install the MySQL 8.4 LTS Windows x64 ZIP first.");
+        if (!MysqlInstalled) throw new InvalidOperationException("Install the selected "+DatabaseName+" Windows x64 ZIP first.");
         CheckPort(Settings.DbPort);
         GenerateMysql();
-        string daemon = Path.Combine(Mysql,"bin","mysqld.exe");
+        string daemon = Path.Combine(Mysql,"bin",DaemonFile);
         if (!Directory.EnumerateFileSystemEntries(Data).Any())
         {
             if (File.Exists(DbOptions) || File.Exists(DbInit))
                 throw new InvalidOperationException("Credential files exist but data/mysql is empty. To protect existing data, see the recovery guide.");
-            MakeCredentials();
+            string password=MakeCredentials();
             log("Creating a new MySQL database directory. This may take a minute.");
-            var init = await Run(daemon,Mysql,["--no-defaults", "--initialize-insecure", "--basedir=" + Mysql, "--datadir=" + Data, "--console"],180);
-            Write(At("logs","mysql-initialize.log"),init.Output);
+            var init = IsMariaDb
+                ? await Run(Path.Combine(Mysql,"bin","mariadb-install-db.exe"),Mysql,
+                    ["--datadir="+Data,"--password="+password,"--port="+Settings.DbPort,"--silent"],180)
+                : await Run(daemon,Mysql,["--no-defaults","--initialize-insecure","--basedir="+Mysql,"--datadir="+Data,"--console"],180);
+            Write(At("logs",DbFolder+"-initialize.log"),init.Output.Replace(password,"[redacted]"));
             if (init.Code != 0)
                 throw new InvalidOperationException("Database initialization failed. Do not delete data files. Check logs/mysql-initialize.log.");
         }
@@ -376,7 +440,7 @@ public sealed class DevStack
         var args = new List<string> { "--defaults-file=" + DbConfig };
         if (File.Exists(DbInit)) args.Add("--init-file=" + DbInit);
         mysqlProcess = Launch(daemon,Mysql,args.ToArray(),false);
-        string client = Path.Combine(Mysql,"bin","mysql.exe");
+        string client = Path.Combine(Mysql,"bin",ClientFile);
         for (int i=0; i<90 && MysqlOwned; i++)
         {
             await Task.Delay(500);
@@ -386,7 +450,7 @@ public sealed class DevStack
             {
                 mysqlReady = true;
                 if (File.Exists(DbInit)) File.Delete(DbInit);
-                log($"MySQL authenticated on 127.0.0.1:{Settings.DbPort}.");
+                log($"{DatabaseName} authenticated on 127.0.0.1:{Settings.DbPort}.");
                 return;
             }
         }
@@ -395,11 +459,11 @@ public sealed class DevStack
     public async Task<string> BackupDatabase()
     {
         if (!MysqlRunning) throw new InvalidOperationException("Start MySQL first.");
-        string executable=Path.Combine(Mysql,"bin","mysqldump.exe");
+        string executable=Path.Combine(Mysql,"bin",DumpFile);
         if (!File.Exists(executable)) throw new FileNotFoundException("mysqldump.exe is not installed.");
         string folder=At("backup");
         Directory.CreateDirectory(folder);
-        string file=Path.Combine(folder,"mysql-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..6]+".sql");
+        string file=Path.Combine(folder,DbFolder+"-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")[..6]+".sql");
         string partial=file+".partial";
         try
         {
@@ -428,12 +492,12 @@ var result = await Run(executable, Mysql, args, 600);
     {
         if (!MysqlOwned) { mysqlReady = false; return; }
         var p = mysqlProcess!;
-        var stop = await Run(Path.Combine(Mysql,"bin","mysqladmin.exe"),Mysql,DbArgs("shutdown"),30);
+        var stop = await Run(Path.Combine(Mysql,"bin",AdminFile),Mysql,DbArgs("shutdown"),30);
         if (stop.Code != 0 && MysqlOwned)
             throw new InvalidOperationException("MySQL rejected shutdown. Check the database credentials and logs; it has NOT been force-killed.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         await p.WaitForExitAsync(timeout.Token);
         mysqlReady = false; p.Dispose(); mysqlProcess = null;
-        log("MySQL shut down gracefully.");
+        log(DatabaseName+" shut down gracefully.");
     }
 }

@@ -6,14 +6,14 @@
     <Border Background="#143B3E" Padding="24,18">
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
-          <TextBlock Text="LOCAL DEVELOPMENT" Foreground="#A9D6CF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-          <TextBlock Text="Portable  •  v0.3.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
+          <TextBlock Text="{DynamicResource L0}" Foreground="#A9D6CF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+          <TextBlock Text="Portable  •  v0.4.0 preview" Foreground="White" FontSize="13" HorizontalAlignment="Right"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal">
           <Border Width="46" Height="46" Background="#D2F6EB" CornerRadius="12" Margin="0,0,13,0">
             <TextBlock Text="KD" FontSize="17" FontWeight="Bold" Foreground="#087F73" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
-          <StackPanel><TextBlock Text="KebDee DevServer" Foreground="White" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="Your local PHP workspace" Foreground="#C0DCD7" FontSize="12"/></StackPanel>
+          <StackPanel><TextBlock Text="KebDee DevServer" Foreground="White" FontSize="22" FontWeight="SemiBold"/><TextBlock Text="{DynamicResource L1}" Foreground="#C0DCD7" FontSize="12"/></StackPanel>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -21,38 +21,38 @@
       <StackPanel Margin="24,20">
         <DockPanel Margin="0,0,0,14">
           <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" x:Name="GlobalActions">
-            <Button Style="{StaticResource Primary}" Click="StartAll">▶  Start all</Button>
-            <Button Click="StopAll">■  Stop all</Button>
-            <Button Click="RestartAll">Restart</Button>
+            <Button Style="{StaticResource Primary}" Click="StartAll" Content="{DynamicResource L4}"/>
+            <Button Click="StopAll" Content="{DynamicResource L5}"/>
+            <Button Click="RestartAll" Content="{DynamicResource L6}"/>
           </WrapPanel>
-          <StackPanel><TextBlock Text="Services" FontSize="23" FontWeight="SemiBold"/><TextBlock x:Name="Overview" Text="Checking components…" Style="{StaticResource SmallLabel}"/></StackPanel>
+          <StackPanel><TextBlock Text="{DynamicResource L2}" FontSize="23" FontWeight="SemiBold"/><TextBlock x:Name="Overview" Text="{DynamicResource L3}" Style="{StaticResource SmallLabel}"/></StackPanel>
         </DockPanel>
         <Grid Margin="0,0,0,14">
           <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
           <Border Style="{StaticResource Card}" Margin="0,0,7,0">
             <StackPanel>
-              <TextBlock Text="WEB SERVER" Style="{StaticResource SmallLabel}"/>
+              <TextBlock Text="{DynamicResource L7}" Style="{StaticResource SmallLabel}"/>
               <TextBlock Text="Apache" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
-              <TextBlock x:Name="ApacheStatus" Text="Checking…" FontWeight="SemiBold"/>
+              <TextBlock x:Name="ApacheStatus" Text="{DynamicResource L10}" FontWeight="SemiBold"/>
               <TextBlock x:Name="ApachePort" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
-              <WrapPanel x:Name="ApacheActions"><Button Click="StartApache">Start</Button><Button Click="StopApache">Stop</Button></WrapPanel>
+              <WrapPanel x:Name="ApacheActions"><Button Click="StartApache" Content="{DynamicResource L11}"/><Button Click="StopApache" Content="{DynamicResource L12}"/></WrapPanel>
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Style="{StaticResource Card}" Margin="7,0">
             <StackPanel>
-              <TextBlock Text="DATABASE" Style="{StaticResource SmallLabel}"/>
-              <TextBlock Text="MySQL" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
-              <TextBlock x:Name="MysqlStatus" Text="Checking…" FontWeight="SemiBold"/>
+              <TextBlock Text="{DynamicResource L8}" Style="{StaticResource SmallLabel}"/>
+              <TextBlock x:Name="EngineTitle" Text="MySQL" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
+              <TextBlock x:Name="MysqlStatus" Text="{DynamicResource L10}" FontWeight="SemiBold"/>
               <TextBlock x:Name="MysqlPort" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
-              <WrapPanel x:Name="MysqlActions"><Button Click="StartMysql">Start</Button><Button Click="StopMysql">Stop</Button></WrapPanel>
+              <WrapPanel x:Name="MysqlActions"><Button Click="StartMysql" Content="{DynamicResource L11}"/><Button Click="StopMysql" Content="{DynamicResource L12}"/></WrapPanel>
             </StackPanel>
           </Border>
           <Border Grid.Column="2" Style="{StaticResource Card}" Margin="7,0,0,0">
             <StackPanel>
-              <TextBlock Text="RUNTIME" Style="{StaticResource SmallLabel}"/>
+              <TextBlock Text="{DynamicResource L9}" Style="{StaticResource SmallLabel}"/>
               <TextBlock Text="PHP" FontSize="23" FontWeight="SemiBold" Margin="0,5"/>
-              <TextBlock x:Name="PhpStatus" Text="Checking…" FontWeight="SemiBold"/>
-              <TextBlock Text="Thread Safe • x64" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
+              <TextBlock x:Name="PhpStatus" Text="{DynamicResource L10}" FontWeight="SemiBold"/>
+              <TextBlock Text="{DynamicResource L13}" Style="{StaticResource SmallLabel}" Margin="0,5,0,12"/>
               <ComboBox x:Name="PhpVersions" Height="30" SelectionChanged="PhpChanged"/>
             </StackPanel>
           </Border>
@@ -60,18 +60,20 @@
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
             <DockPanel Margin="0,0,0,8">
-              <TextBlock Text="Component manager" FontSize="17" FontWeight="SemiBold"/>
+              <TextBlock Text="{DynamicResource L14}" FontSize="17" FontWeight="SemiBold"/>
             </DockPanel>
             <WrapPanel x:Name="DownloadActions">
-              <Button Click="DownloadCore" Style="{StaticResource Primary}">Download missing components</Button>
-              <Button Click="DownloadPhp84">Add PHP 8.4</Button>
-              <Button Click="OpenRuntimeCache">Download cache</Button>
-              <Button Click="OpenVcRuntime">VC++ runtime</Button>
+              <Button Click="DownloadCore" Style="{StaticResource Primary}" Content="{DynamicResource L15}"/>
+              <Button Click="DownloadPhp84" Content="{DynamicResource L16}"/>
+              <Button Click="ImportMariaDb" Content="{DynamicResource L17}"/>
+              <Button Click="OpenMariaDbDownloads" Content="{DynamicResource L18}"/>
+              <Button Click="OpenRuntimeCache" Content="{DynamicResource L19}"/>
+              <Button Click="OpenVcRuntime" Content="{DynamicResource L20}"/>
             </WrapPanel>
             <DockPanel Margin="0,9,0,0">
-              <Button x:Name="CancelDownloadButton" DockPanel.Dock="Right" Click="CancelDownload" IsEnabled="False" Margin="8,0,0,0">Cancel</Button>
+              <Button x:Name="CancelDownloadButton" DockPanel.Dock="Right" Click="CancelDownload" IsEnabled="False" Margin="8,0,0,0" Content="{DynamicResource L21}"/>
               <StackPanel>
-                <TextBlock x:Name="DownloadMessage" Text="Install runtimes directly from official sources." Style="{StaticResource SmallLabel}"/>
+                <TextBlock x:Name="DownloadMessage" Text="{DynamicResource L22}" Style="{StaticResource SmallLabel}"/>
                 <ProgressBar x:Name="DownloadProgressBar" Height="5" Margin="0,6,0,0" Value="0" Maximum="100" Foreground="#087F73"/>
               </StackPanel>
             </DockPanel>
@@ -79,70 +81,118 @@
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
-            <TextBlock Text="Workspace" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>
+            <TextBlock Text="{DynamicResource L23}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12"/>
             <WrapPanel>
-              <Button Click="OpenLocalhost">Localhost</Button><Button Click="OpenPma">phpMyAdmin</Button><Button Click="OpenWww">WWW folder</Button><Button Click="OpenTerminal">Terminal</Button>
-              <Button Click="OpenConfig">Config</Button><Button Click="OpenLogs">Logs</Button><Button Click="CopyPassword">Copy DB password</Button>
-              <Button Click="BackupDatabase">Backup MySQL</Button><Button Click="OpenBackups">Backups</Button>
+              <Button Click="OpenLocalhost" Content="{DynamicResource L24}"/><Button Click="OpenPma" Content="{DynamicResource L25}"/><Button Click="OpenWww" Content="{DynamicResource L26}"/><Button Click="OpenTerminal" Content="{DynamicResource L27}"/>
+              <Button Click="OpenConfig" Content="{DynamicResource L28}"/><Button Click="OpenLogs" Content="{DynamicResource L29}"/><Button Click="CopyPassword" Content="{DynamicResource L30}"/>
+              <Button Click="BackupDatabase" Content="{DynamicResource L31}"/><Button Click="OpenBackups" Content="{DynamicResource L32}"/>
             </WrapPanel>
             <DockPanel Margin="0,16,0,8">
-              <Button DockPanel.Dock="Right" Click="RefreshProjects" Margin="0">Refresh</Button>
-              <Button DockPanel.Dock="Right" Click="OpenProjectDomain">Open .test</Button>
-              <Button DockPanel.Dock="Right" Click="NewProject">New project</Button>
-              <TextBlock Text="Projects" VerticalAlignment="Center" FontWeight="SemiBold"/>
+              <Button DockPanel.Dock="Right" Click="RefreshProjects" Margin="0" Content="{DynamicResource L33}"/>
+              <Button DockPanel.Dock="Right" Click="OpenProjectDomain" Content="{DynamicResource L34}"/>
+              <Button DockPanel.Dock="Right" Click="NewProject" Content="{DynamicResource L35}"/>
+              <TextBlock Text="{DynamicResource L36}" VerticalAlignment="Center" FontWeight="SemiBold"/>
             </DockPanel>
             <ListBox x:Name="Projects" Height="102" MouseDoubleClick="OpenProject" BorderBrush="{DynamicResource Outline}">
               <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="5,3"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,16,0"/><StackPanel><TextBlock Text="{Binding Url}" Foreground="{DynamicResource Link}"/><TextBlock Text="{Binding DomainUrl}" Foreground="{DynamicResource Link}"/></StackPanel></DockPanel></DataTemplate></ListBox.ItemTemplate>
             </ListBox>
-            <TextBlock Text="Double-click to open localhost. Select a project and choose Open .test for its local domain." Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
+            <TextBlock Text="{DynamicResource L37}" Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
-            <TextBlock Text="Ports" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <TextBlock Text="{DynamicResource L38}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <WrapPanel x:Name="SettingsActions" VerticalAlignment="Center">
               <TextBlock Text="HTTP" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="HttpInput" Width="80" Padding="6" Margin="0,0,18,0"/>
-              <TextBlock Text="MySQL" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="DbInput" Width="80" Padding="6" Margin="0,0,14,0"/>
-              <Button Click="SavePorts">Save ports</Button>
+              <TextBlock Text="{DynamicResource L39}" VerticalAlignment="Center" Margin="0,0,7,0"/><TextBox x:Name="DbInput" Width="80" Padding="6" Margin="0,0,14,0"/>
+              <Button Click="SavePorts" Content="{DynamicResource L40}"/>
             </WrapPanel>
-            <TextBlock Text="Bind address: 127.0.0.1 • Stop services before changing settings." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            <TextBlock Text="{DynamicResource L41}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
             <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
-            <TextBlock Text="Auto Start" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <TextBlock Text="{DynamicResource L42}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel x:Name="EngineActions" VerticalAlignment="Center">
+              <ComboBox x:Name="EngineSelector" Width="140" Margin="0,0,8,0"><ComboBoxItem Content="MySQL"/><ComboBoxItem Content="MariaDB"/></ComboBox>
+              <Button Click="SaveEngine" Content="{DynamicResource L43}"/>
+            </WrapPanel>
+            <TextBlock Text="{DynamicResource L44}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
+            <TextBlock Text="{DynamicResource L45}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <StackPanel x:Name="StartupActions">
-              <CheckBox x:Name="AutoStartServicesCheck" Content="Start Apache and MySQL when KebDee opens" Margin="0,0,0,8"/>
-              <CheckBox x:Name="StartWithWindowsCheck" Content="Open KebDee DevServer when I sign in to Windows" Margin="0,0,0,10"/>
-              <Button Click="SaveStartup" HorizontalAlignment="Left">Save startup settings</Button>
-              <TextBlock Text="Both are optional. Turn off Windows startup before moving this portable folder." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+              <CheckBox x:Name="AutoStartServicesCheck" Content="{DynamicResource L46}" Margin="0,0,0,8"/>
+              <CheckBox x:Name="StartWithWindowsCheck" Content="{DynamicResource L47}" Margin="0,0,0,10"/>
+              <Button Click="SaveStartup" HorizontalAlignment="Left" Content="{DynamicResource L48}"/>
+              <TextBlock Text="{DynamicResource L49}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
             </StackPanel>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Margin="0,0,0,14">
           <StackPanel>
-            <TextBlock Text="Local domains" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <TextBlock Text="{DynamicResource L50}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <StackPanel x:Name="DomainActions">
-              <CheckBox x:Name="VirtualHostsCheck" Content="Enable automatic .test virtual hosts" Margin="0,0,0,10"/>
-              <Button Click="SyncDomains" HorizontalAlignment="Left">Save &amp; sync hosts</Button>
-              <TextBlock Text="Stop Apache first. Administrator approval is needed only to sync Windows hosts. Sync again after adding or removing projects, then start Apache. Turn off and sync before moving the folder." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+              <CheckBox x:Name="VirtualHostsCheck" Content="{DynamicResource L51}" Margin="0,0,0,10"/>
+              <Button Click="SyncDomains" HorizontalAlignment="Left" Content="{DynamicResource L52}"/>
+              <TextBlock Text="{DynamicResource L53}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
             </StackPanel>
             <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
-            <TextBlock Text="Appearance &amp; tray" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <TextBlock Text="{DynamicResource L54}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
             <StackPanel x:Name="AppearanceActions">
-              <CheckBox x:Name="DarkModeCheck" Content="Dark mode" Margin="0,0,0,8"/>
-              <CheckBox x:Name="MinimizeToTrayCheck" Content="Minimize to system tray (keep services running)" Margin="0,0,0,10"/>
-              <Button Click="SaveAppearance" HorizontalAlignment="Left">Save appearance</Button>
-              <TextBlock Text="Closing the window still stops services and exits." Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+              <CheckBox x:Name="DarkModeCheck" Content="{DynamicResource L55}" Margin="0,0,0,8"/>
+              <CheckBox x:Name="MinimizeToTrayCheck" Content="{DynamicResource L56}" Margin="0,0,0,10"/>
+              <Button Click="SaveAppearance" HorizontalAlignment="Left" Content="{DynamicResource L57}"/>
+              <TextBlock Text="{DynamicResource L58}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+          <StackPanel>
+            <TextBlock Text="{DynamicResource L59}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="HttpsActions">
+              <WrapPanel VerticalAlignment="Center" Margin="0,0,0,8">
+                <CheckBox x:Name="HttpsCheck" Content="{DynamicResource L60}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <TextBlock Text="{DynamicResource L61}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="HttpsPortInput" Width="70" Padding="5" Margin="0,0,8,0"/>
+                <Button Click="SaveHttps" Content="{DynamicResource L62}"/>
+              </WrapPanel>
+              <WrapPanel>
+                <Button Click="GenerateCertificate" Content="{DynamicResource L63}"/>
+                <Button Click="OpenCertificates" Content="{DynamicResource L64}"/>
+              </WrapPanel>
+              <TextBlock Text="{DynamicResource L65}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            </StackPanel>
+            <WrapPanel Margin="0,8,0,0">
+              <Button Click="OpenHttpsHome" Content="{DynamicResource L66}"/>
+              <Button Click="OpenHttpsProject" Content="{DynamicResource L67}"/>
+            </WrapPanel>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
+            <TextBlock Text="{DynamicResource L68}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <WrapPanel x:Name="RestoreActions">
+              <Button Click="BackupProject" Content="{DynamicResource L69}"/>
+              <Button Click="RestoreProject" Content="{DynamicResource L70}"/>
+            </WrapPanel>
+            <TextBlock Text="{DynamicResource L71}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
+            <Separator Margin="0,14,0,12" Background="{DynamicResource Outline}"/>
+            <TextBlock Text="{DynamicResource L72}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,10"/>
+            <StackPanel x:Name="LanguageActions">
+              <CheckBox x:Name="ThaiUiCheck" Content="{DynamicResource L73}" Margin="0,0,0,8"/>
+              <CheckBox x:Name="UpdateAutoCheck" Content="{DynamicResource L74}" Margin="0,0,0,8"/>
+              <WrapPanel>
+                <Button Click="SaveLanguage" Content="{DynamicResource L75}"/>
+                <Button Click="CheckUpdates" Content="{DynamicResource L76}"/>
+                <Button Click="OpenReleases" Content="{DynamicResource L77}"/>
+              </WrapPanel>
+              <TextBlock x:Name="ReleaseStatus" Text="{DynamicResource L78}" Style="{StaticResource SmallLabel}" Margin="0,8,0,0"/>
             </StackPanel>
           </StackPanel>
         </Border>
         <Border Background="#172D32" CornerRadius="12" Padding="15">
-          <StackPanel><TextBlock Text="Activity log" Foreground="#C7E5DF" FontWeight="SemiBold" Margin="0,0,0,8"/>
+          <StackPanel><TextBlock Text="{DynamicResource L79}" Foreground="#C7E5DF" FontWeight="SemiBold" Margin="0,0,0,8"/>
             <TextBox x:Name="LogBox" Height="124" AcceptsReturn="True" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Background="#172D32" Foreground="#D9EDE8" BorderThickness="0" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Outline}" BorderThickness="0,1,0,0" Padding="24,9">
-      <DockPanel><TextBlock DockPanel.Dock="Right" Text="Free and open source • MIT (launcher)" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="RootLabel" Style="{StaticResource SmallLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/></DockPanel>
+      <DockPanel><TextBlock DockPanel.Dock="Right" Text="{DynamicResource L80}" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="RootLabel" Style="{StaticResource SmallLabel}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/></DockPanel>
     </Border>
   </Grid>
 </Window>

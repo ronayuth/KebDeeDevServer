@@ -1,5 +1,5 @@
 # KebDee DevServer
-**Free local web development for Windows** · 0.3.0 preview
+**Free local web development for Windows** · 0.4.0 preview
 
 โปรแกรมต้นแบบสำหรับควบคุม Web Server บน Windows 11 x64 พัฒนาเองด้วย C# / .NET 10 / WPF
 ตั้งเป้าแจกฟรีและเปิด Source Code (MIT สำหรับ launcher เท่านั้น)
@@ -41,7 +41,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Build-Portable.ps1
 ### วิธีอัปเกรดจากรุ่นเดิมโดยไม่แตะข้อมูล
 1. ใช้ Stop All และปิดโปรแกรมเดิม
 2. สำรองข้อมูล project และ MySQL ก่อนเสมอ
-3. Build v0.3.0 ลงโฟลเดอร์ใหม่ (ไม่ใช้โฟลเดอร์ runtime เดิม)
+3. Build v0.4.0 ลงโฟลเดอร์ใหม่ (ไม่ใช้โฟลเดอร์ runtime เดิม)
 4. รันสคริปต์จาก Source รุ่นใหม่ โดยระบุโฟลเดอร์ Build และโฟลเดอร์โปรแกรมเดิมจริง
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Upgrade-Portable.ps1 -BuiltRoot ".\dist\KebDeeDevServer" -InstalledRoot "C:\Users\YourName\KebDeeDevServer"
@@ -88,7 +88,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Upgrade-Portable.p
    แนะนำสร้าง MySQL user แยกสำหรับแต่ละโปรเจกต์ แทนใช้ root
 7. กด Stop all ก่อนปิด/ย้ายโปรแกรมหรือสำรองข้อมูล MySQL
 
-### ฟีเจอร์ใหม่ v0.3.0
+### ฟีเจอร์ใหม่ v0.4.0 (Preview)
+1. **Local HTTPS:** หยุด Apache แล้วเปิด Local HTTPS > Generate certificate เพื่อสร้างใบรับรอง self-signed (localhost, 127.0.0.1 และ .test ที่เปิดใช้งาน ณ ขณะสร้าง) เลือก Enable HTTPS และ Save HTTPS จากนั้น Start Apache และกด HTTPS localhost หรือ HTTPS project. ค่าเริ่มต้นพอร์ต 8443. ใช้ Apache mod_ssl; HTTP เดิมยังทำงานได้. โปรแกรมไม่ได้เพิ่มใบรับรองใน Windows trust store และเบราว์เซอร์อาจไม่เชื่อถือใบรับรอง ห้ามข้ามคำเตือนความปลอดภัยสำหรับงานที่ต้องใช้ข้อมูลจริง; ใช้เฉพาะเครื่องพัฒนาที่แยกไว้และจัดการใบรับรองตามนโยบายของคุณ. เมื่อรายชื่อโดเมนเปลี่ยนต้องสร้างใบรับรองใหม่ก่อนเริ่ม Apache หรือปิด HTTPS. เก็บ etc/tls/localhost.key เป็นความลับ ห้ามเผยแพร่.
+2. **MariaDB:** ดาวน์โหลด Windows x64 ZIP รุ่น LTS ที่รองรับ (แนะนำทดสอบ MariaDB 11.4/11.8) จาก https://mariadb.org/download/ พร้อม SHA256 จากผู้จัดทำ. Stop all > Import MariaDB ZIP > เลือก ZIP และใส่ SHA256 จากแหล่งทางการ โปรแกรมตรวจ hash และติดตั้งที่ bin/mariadb โดยไม่เขียนทับ runtime เดิม. เลือก MariaDB ใน Database engine และ Save engine; Start all. มี data/mariadb, etc/mariadb-client.cnf และ etc/mariadb.ini แยกจาก data/mysql และ my.ini. ไม่มีการ migrate ข้อมูลหรือเปิดทั้งสอง DB พร้อมกัน. ใช้พอร์ต DB ที่ตั้งไว้เดิม. รหัสผ่านใหม่ถูกสร้างตอน initialize; คัดลอกจาก Copy DB password. MariaDB รุ่นนี้ใช้เครื่องมือ mariadb-install-db.exe ตั้งรหัสผ่านครั้งแรก (ส่งรหัสผ่านแบบสุ่มให้เครื่องมือชั่วคราวใน command line; จึงใช้เฉพาะเครื่องส่วนตัวที่เชื่อถือได้). ดู [MariaDB Windows ZIP docs](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/installing-mariadb/binary-packages/installing-mariadb-windows-zip-packages). หากเริ่มไม่สำเร็จ ห้ามลบ data เดิม.
+3. **SQL backup/restore:** Backup all databases ยังคงอยู่. Backup one database ส่งออกตาราง/ข้อมูลของฐานข้อมูลที่ระบุ (ชื่อภาษาอังกฤษ ตัวเลข หรือ underscore); ไม่รวม triggers, events, routines. Restore into new database ใช้กับ SQL จากแหล่งที่เชื่อถือได้แบบฐานข้อมูลเดียว ไม่ใช่ all-databases dump; ตั้งชื่อฐานใหม่ (ตัวอักษรอังกฤษ/ตัวเลขเท่านั้น). สร้างฐานใหม่แบบไม่ overwrite และใช้บัญชีชั่วคราวที่มีสิทธิ์เฉพาะฐานนั้นสำหรับ import. รองรับตารางและข้อมูลเท่านั้น; views, triggers, routines, events, cross-engine SQL และคำสั่ง global อาจไม่รองรับ. หากล้มเหลวจะเก็บฐานใหม่ที่ยังไม่สมบูรณ์ไว้ตรวจสอบ; ไม่มีการลบฐานเดิม. อย่านำ SQL ที่ไม่ไว้วางใจมารัน.
+4. **ภาษาไทย/อังกฤษ:** เลือกภาษาไทยใน Language and updates แล้วกด Save preferences; เปลี่ยนปุ่ม หัวข้อ และสถานะหลักทันที โดยข้อความข้อผิดพลาด dialog, tray และ log บางส่วนยังเป็นภาษาอังกฤษ.
+5. **ตรวจอัปเดต:** กด Check for updates หรือเลือก Check for GitHub releases when opening. ใช้ GitHub API ตรวจเฉพาะ stable Releases ที่เผยแพร่จริง (ไม่ใช่ Actions artifacts); เปิด GitHub Releases เมื่อมีรุ่นใหม่ ไม่มีการโหลดหรือแทนที่ EXE อัตโนมัติ.
+ทุกฟีเจอร์ใหม่เป็น opt-in; ค่าเริ่มต้น MySQL, HTTP เดิม, ภาษาอังกฤษ และไม่เช็ค update อัตโนมัติ. ยังต้องทดสอบ Build และ runtime จริงใน Windows ก่อนเผยแพร่.
+
+### ฟีเจอร์ v0.3.0
 - **Local domains:** หยุด Apache, เปิด Enable automatic .test virtual hosts, กด Save & sync hosts และยืนยัน UAC จากนั้น Start Apache ใหม่ โฟลเดอร์ `www/kebdeeapp` จะเปิดได้ที่ `http://kebdeeapp.test:8080/` (ใช้พอร์ต HTTP ที่ตั้งไว้) เลือกโปรเจกต์แล้วกด Open .test; ชื่อโดเมนรองรับ a–z, 0–9, hyphen เท่านั้น
 - เมื่อเพิ่ม/ลบโปรเจกต์ ให้หยุด Apache แล้วซิงก์ hosts อีกครั้งก่อน Start Apache ใหม่. โปรแกรมจัดการเฉพาะ block ของ installation นี้ และสำรอง hosts ก่อนเปลี่ยนแปลง; mapping ที่ขัดแย้งกับ IP อื่นจะถูกปฏิเสธ. ก่อนย้ายหรือลบโปรแกรม ให้ปิด Local domains และซิงก์เพื่อถอนรายการของสำเนานี้
 - **Dark mode:** เลือก Dark mode ใน Appearance & tray แล้วกด Save appearance. การตั้งค่ายังคงอยู่เมื่อเปิดใหม่; controls ของ Windows บางส่วนใช้สีตามระบบ
@@ -157,13 +165,13 @@ KebDeeDevServer/
 ## สร้าง ZIP Lite ฟรีเพื่อทดลองแจก
 เมื่อ Build และทดสอบแล้ว:
 ```powershell
-.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.3.0.zip"
+.\scripts\New-ReleaseZip.ps1 -Root ".\dist\KebDeeDevServer" -Output ".\dist\KebDeeDevServer-Portable-Lite-0.4.0.zip"
 ```
 ใช้รายการไฟล์ที่กำหนดไว้เท่านั้น ไม่บรรจุ runtime ZIP, config, database, password, project files หรือ logs
 ตรวจสอบรายการ third-party notices ของ .NET runtime ที่ Build มา และเงื่อนไขทั้งหมดใน THIRD-PARTY.md ก่อนแจกจริง
 จากนั้นจึงเผยแพร่ Source และ Lite ZIP ผ่าน GitHub Releases พร้อม SHA256 และคำเตือน preview/unsigned
 
-## Roadmap (หลัง v0.3.0)
-- HTTPS/mkcert, MariaDB, Nginx, FastCGI/PHP แยกต่อโปรเจกต์
-- UI ไทย/อังกฤษ, backup/restore, version manager และ installer
+## Roadmap (หลัง v0.4.0)
+- Trusted local CA integration แบบมี consent, Nginx, FastCGI/PHP แยกต่อโปรเจกต์
+- ภาษาไทยทั้งโปรแกรม, full backup/restore, runtime version manager และ installer
 - Code signing, release automation, security and compatibility testing
